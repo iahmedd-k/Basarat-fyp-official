@@ -26,7 +26,7 @@ if not str(async_url).startswith("sqlite"):
         "max_overflow": 20,
         "pool_timeout": 15,
     })
-if os.environ.get("ASYNC_DB_NULL_POOL", "true").lower() in {"1", "true", "yes"}:
+if os.environ.get("ASYNC_DB_NULL_POOL", "").lower() in {"1", "true", "yes"}:
     _engine_kwargs.pop("pool_size", None)
     _engine_kwargs.pop("max_overflow", None)
     _engine_kwargs.pop("pool_timeout", None)
