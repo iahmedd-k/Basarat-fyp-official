@@ -79,10 +79,10 @@ On the VM, inspect the deployment with:
 ```bash
 cd ~/basarat
 docker compose --env-file .env --env-file .env.monitoring \
-  -f docker-compose.yml -f docker-compose.monitoring.yml ps
+  -f docker-compose.yml -f docker-compose.monitoring.yml -f docker-compose.caddy.yml ps
 docker compose --env-file .env --env-file .env.monitoring \
-  -f docker-compose.yml -f docker-compose.monitoring.yml \
-  logs --tail=100 app celery-worker celery-beat redis prometheus grafana
+  -f docker-compose.yml -f docker-compose.monitoring.yml -f docker-compose.caddy.yml \
+  logs --tail=100 app celery-worker celery-beat redis prometheus grafana caddy
 curl --fail http://127.0.0.1:8000/health
 ```
 
@@ -95,5 +95,7 @@ ssh -N -L 9090:127.0.0.1:9090 -L 3000:127.0.0.1:3000 ubuntu@193.123.84.223
 Then open `http://localhost:9090` for Prometheus and `http://localhost:3000` for Grafana (`admin` and `GRAFANA_ADMIN_PASSWORD`). The provisioned **Basarat API Overview** dashboard is available after sign-in. Do not add public ingress rules for ports 3000 or 9090. The `/metrics` endpoint on API port 8000 is currently unauthenticated; configure authenticated scraping or restrict access before using it with sensitive traffic.
 
 Prometheus scrapes the API at `app:8000`; the API's `ALLOWED_HOSTS` must include `app`. Prometheus does not permit setting the reserved `Host` header through `http_headers`.
+
+Celery's automatic weekly retraining schedule is disabled. Retraining must be started manually by an operator on the VM after reviewing data quality and capacity. The task remains available for an explicit manual invocation.
 
 The workflow's deploy job must complete successfully before the release is considered deployed.

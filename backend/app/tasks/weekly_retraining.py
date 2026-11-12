@@ -138,29 +138,38 @@ def train_gru_candidate_task(self):
         MODEL_DIR = Path("models/gru_candidate") / f"gru_{datetime.utcnow():%Y%m%d%H%M%S}"
         REPORTS_DIR = Path("data/reports")
 
+        import gc
+
         # Load data
-        data = np.load(SEQUENCES_DIR / "sequences.npz")
-        X, y = data["X"], data["y"]
+        with np.load(SEQUENCES_DIR / "sequences.npz") as data:
+            X = data["X"].astype(np.float32, copy=False)
+            y = data["y"]
         meta = pd.read_parquet(SEQUENCES_DIR / "sequences_meta.parquet")
         feature_columns = json.loads((FEATURES_DIR / "feature_columns.json").read_text(encoding="utf-8"))
         label_mapping = json.loads((FEATURES_DIR / "label_mapping.json").read_text(encoding="utf-8"))
 
-        log.info("[RETRAIN] GRU: Loaded X=%s, y=%s", X.shape, y.shape)
+        log.info("[RETRAIN] GRU: Loaded X=%s (dtype=%s), y=%s", X.shape, X.dtype, y.shape)
 
         # Split
         splits = time_split(X, y, meta)
-        X_train, y_train = splits["train"]["X"], splits["train"]["y"]
-        X_val, y_val = splits["val"]["X"], splits["val"]["y"]
-        X_test, y_test = splits["test"]["X"], splits["test"]["y"]
+        del X
+        del y
+        gc.collect()
+        X_train, y_train = splits["train"]["X"].astype(np.float32, copy=False), splits["train"]["y"]
+        X_val, y_val = splits["val"]["X"].astype(np.float32, copy=False), splits["val"]["y"]
+        X_test, y_test = splits["test"]["X"].astype(np.float32, copy=False), splits["test"]["y"]
+        del splits
+        gc.collect()
 
         # Scale
         scaler = fit_scaler(X_train)
-        X_train = apply_scaler(X_train, scaler)
-        X_val = apply_scaler(X_val, scaler)
-        X_test = apply_scaler(X_test, scaler)
+        X_train = apply_scaler(X_train, scaler).astype(np.float32, copy=False)
+        X_val = apply_scaler(X_val, scaler).astype(np.float32, copy=False)
+        X_test = apply_scaler(X_test, scaler).astype(np.float32, copy=False)
         MODEL_DIR.mkdir(parents=True, exist_ok=True)
         REPORTS_DIR.mkdir(parents=True, exist_ok=True)
         save_scaler(scaler, path=MODEL_DIR / "scaler.pkl")
+        gc.collect()
 
         # Build and train
         input_shape = (X_train.shape[1], X_train.shape[2])

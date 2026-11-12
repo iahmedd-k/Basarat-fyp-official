@@ -1,4 +1,7 @@
+import os
+
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 from sqlalchemy import create_engine
 
@@ -23,6 +26,11 @@ if not str(async_url).startswith("sqlite"):
         "max_overflow": 20,
         "pool_timeout": 15,
     })
+if os.environ.get("ASYNC_DB_NULL_POOL", "true").lower() in {"1", "true", "yes"}:
+    _engine_kwargs.pop("pool_size", None)
+    _engine_kwargs.pop("max_overflow", None)
+    _engine_kwargs.pop("pool_timeout", None)
+    _engine_kwargs["poolclass"] = NullPool
 engine = create_async_engine(async_url, **_engine_kwargs)
 async_session_factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 

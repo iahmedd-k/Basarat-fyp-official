@@ -108,6 +108,7 @@ services:
       CELERY_RESULT_BACKEND: redis://redis:6379/2
       REDIS_ENABLED: "true"
       USE_CELERY: "true"
+      ASYNC_DB_NULL_POOL: "true"
       FIREBASE_ENABLED: "true"
       FIREBASE_CREDENTIALS_PATH: /run/secrets/firebase-admin.json
     volumes:
@@ -126,12 +127,12 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "pgrep -f celery >/dev/null || exit 0"]
+      test: ["CMD-SHELL", "celery -A app.celery_app inspect ping -d celery@$$HOSTNAME || exit 1"]
       interval: 30s
-      timeout: 5s
+      timeout: 10s
       retries: 3
-      start_period: 10s
-    mem_limit: 2g
+      start_period: 40s
+    mem_limit: 6g
     stop_grace_period: 2m
     restart: unless-stopped
 
@@ -153,6 +154,7 @@ services:
       CELERY_RESULT_BACKEND: redis://redis:6379/2
       REDIS_ENABLED: "true"
       USE_CELERY: "true"
+      ASYNC_DB_NULL_POOL: "true"
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -161,12 +163,12 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "pgrep -f celery >/dev/null || exit 0"]
+      test: ["CMD-SHELL", "python -c \"import sys; from app.core.redis import get_sync_redis_client; from app.core.health import CELERY_BEAT_HEARTBEAT_KEY; r = get_sync_redis_client(); sys.exit(0 if (r and r.get(CELERY_BEAT_HEARTBEAT_KEY)) else 1)\""]
       interval: 30s
-      timeout: 5s
+      timeout: 10s
       retries: 3
-      start_period: 10s
-    mem_limit: 512m
+      start_period: 30s
+    mem_limit: 1g
     restart: unless-stopped
 
   redis:

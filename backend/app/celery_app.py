@@ -66,6 +66,15 @@ celery.conf.update(
     result_expires=86400,
     broker_connection_retry_on_startup=True,
     broker_failover_strategy="round-robin",
+    broker_transport_options={
+        "socket_timeout": 15.0,
+        "socket_connect_timeout": 15.0,
+        "socket_keepalive": True,
+        "retry_on_timeout": True,
+    },
+    redis_socket_timeout=15.0,
+    redis_socket_connect_timeout=15.0,
+    redis_retry_on_timeout=True,
     # Time limits for long-running tasks
     task_soft_time_limit=3600,
     task_time_limit=7200,
@@ -95,11 +104,6 @@ celery.conf.update(
         "daily-fundamentals": {
             "task": "app.tasks.refresh_fundamentals.refresh_fundamentals",
             "schedule": crontab(hour=21, minute=0, day_of_week="1-5"),
-        },
-        # ── Weekly: retraining pipeline ──
-        "weekly-retraining": {
-            "task": "app.tasks.weekly_retraining.run_weekly_pipeline",
-            "schedule": crontab(day_of_week=1, hour=4, minute=0),  # Monday 04:00 PKT
         },
         # ── Monitoring: daily ──
         "daily-performance-monitoring": {

@@ -47,3 +47,15 @@ def test_heartbeat_scheduler_handles_redis_failure_gracefully():
         
         # Must not raise
         scheduler._record_heartbeat()
+
+
+def test_heartbeat_scheduler_apply_async_forces_ignore_result():
+    scheduler = object.__new__(HeartbeatPersistentScheduler)
+    mock_entry = MagicMock()
+    mock_entry.options = {}
+
+    with patch("celery.beat.PersistentScheduler.apply_async", return_value="dispatched") as mock_super_apply:
+        res = scheduler.apply_async(mock_entry)
+        assert mock_entry.options["ignore_result"] is True
+        assert res == "dispatched"
+        mock_super_apply.assert_called_once()

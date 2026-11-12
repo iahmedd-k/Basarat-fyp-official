@@ -25,6 +25,7 @@ FILES_TO_SYNC = [
     ("app/tasks/refresh_market_cache.py", "/app/app/tasks/refresh_market_cache.py"),
     ("app/tasks/daily_workflow.py", "/app/app/tasks/daily_workflow.py"),
     ("app/tasks/alert_tasks.py", "/app/app/tasks/alert_tasks.py"),
+    ("app/tasks/weekly_retraining.py", "/app/app/tasks/weekly_retraining.py"),
     ("app/ml/serving/inference.py", "/app/app/ml/serving/inference.py"),
     ("app/ml/serving/model_loader.py", "/app/app/ml/serving/model_loader.py"),
     ("app/ml/serving/prediction_store.py", "/app/app/ml/serving/prediction_store.py"),

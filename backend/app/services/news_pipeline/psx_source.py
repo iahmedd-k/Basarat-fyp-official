@@ -42,6 +42,8 @@ _PSX_MAX_FAILURES = 5
 _PSX_CIRCUIT_TIMEOUT = 1800  # 30 minutes
 _psx_last_request_time = 0
 _PSX_MIN_INTERVAL = 2.0  # conservative default; configurable below
+_PSX_MAX_ATTEMPTS = 3
+_PSX_RETRY_BASE_SECONDS = 2.0
 
 _USER_AGENT = "Basarat/1.0 (+https://basarat.pk)"
 
@@ -70,6 +72,10 @@ def _record_success() -> None:
     """Record a successful request."""
     global _psx_consecutive_failures
     _psx_consecutive_failures = 0
+
+
+def _retry_delay(attempt: int) -> float:
+    return _PSX_RETRY_BASE_SECONDS * (2 ** attempt)
 
 
 def _rate_limit() -> None:
@@ -282,14 +288,37 @@ def _fetch_announcements(announcement_type: str, limit: int, offset: int = 0) ->
 
         headers = {"User-Agent": _USER_AGENT}
 
-        resp = httpx.post(
-            _ANNOUNCEMENTS_URL,
-            data=form_data,
-            headers=headers,
-            timeout=20.0,
-            follow_redirects=True,
-        )
-        resp.raise_for_status()
+        resp = None
+        for attempt in range(_PSX_MAX_ATTEMPTS):
+            try:
+                resp = httpx.post(
+                    _ANNOUNCEMENTS_URL,
+                    data=form_data,
+                    headers=headers,
+                    timeout=20.0,
+                    follow_redirects=True,
+                )
+                if resp.status_code not in {403, 429} and resp.status_code < 500:
+                    resp.raise_for_status()
+                    break
+                if attempt == _PSX_MAX_ATTEMPTS - 1:
+                    resp.raise_for_status()
+                log.warning(
+                    "PSX transient HTTP response status=%d attempt=%d/%d",
+                    resp.status_code,
+                    attempt + 1,
+                    _PSX_MAX_ATTEMPTS,
+                )
+            except (httpx.TimeoutException, httpx.NetworkError) as exc:
+                if attempt == _PSX_MAX_ATTEMPTS - 1:
+                    raise
+                log.warning(
+                    "PSX request transient failure attempt=%d/%d: %s",
+                    attempt + 1,
+                    _PSX_MAX_ATTEMPTS,
+                    exc,
+                )
+            time.sleep(_retry_delay(attempt))
 
         # Check for maintenance/empty responses
         if "maintenance" in resp.text.lower() or "captcha" in resp.text.lower():

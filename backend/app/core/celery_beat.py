@@ -28,6 +28,16 @@ class HeartbeatPersistentScheduler(PersistentScheduler):
         super().setup_schedule()
         self._record_heartbeat()
 
+    def apply_async(self, entry, producer=None, advance=True, **kwargs):
+        """
+        Force ignore_result=True so Beat never subscribes to task result channels
+        via backend.on_task_call(), preventing single-threaded Redis PubSub deadlocks.
+        """
+        if getattr(entry, "options", None) is None:
+            entry.options = {}
+        entry.options["ignore_result"] = True
+        return super().apply_async(entry, producer=producer, advance=advance, **kwargs)
+
     def tick(self, *args, **kwargs):
         now = time.monotonic()
         if now - self._last_heartbeat_time >= 15.0:

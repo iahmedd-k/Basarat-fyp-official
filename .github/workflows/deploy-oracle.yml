@@ -76,6 +76,7 @@ jobs:
           docker compose \
             -f backend/docker-compose.oracle.yml \
             -f backend/docker-compose.monitoring.yml \
+            -f backend/docker-compose.caddy.yml \
             config --quiet
 
       - name: Verify Oracle deployment secrets
@@ -165,7 +166,7 @@ jobs:
           ORACLE_USER: ${{ secrets.ORACLE_USER }}
         run: |
           ssh -i "$HOME/.ssh/oracle_deploy" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no "$ORACLE_USER@$ORACLE_HOST" \
-            'command -v docker >/dev/null && docker compose version >/dev/null && mkdir -p "$HOME/basarat/secrets" "$HOME/basarat/monitoring/grafana/provisioning/datasources" "$HOME/basarat/monitoring/grafana/provisioning/dashboards" "$HOME/basarat/monitoring/grafana/dashboards" && chmod 0755 "$HOME/basarat/secrets" && (test ! -f "$HOME/basarat/secrets/firebase-admin.json" || chmod 0644 "$HOME/basarat/secrets/firebase-admin.json") && test -f "$HOME/basarat/.env"'
+            'command -v docker >/dev/null && docker compose version >/dev/null && mkdir -p "$HOME/basarat/secrets" "$HOME/basarat/caddy" "$HOME/basarat/monitoring/grafana/provisioning/datasources" "$HOME/basarat/monitoring/grafana/provisioning/dashboards" "$HOME/basarat/monitoring/grafana/dashboards" && chmod 0755 "$HOME/basarat/secrets" && (test ! -f "$HOME/basarat/secrets/firebase-admin.json" || chmod 0644 "$HOME/basarat/secrets/firebase-admin.json") && test -f "$HOME/basarat/.env"'
 
       - name: Upload Oracle application and monitoring configuration
         env:
@@ -190,6 +191,12 @@ jobs:
           scp -i "$HOME/.ssh/oracle_deploy" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no \
             backend/docker-compose.monitoring.yml \
             "$ORACLE_USER@$ORACLE_HOST:basarat/docker-compose.monitoring.yml"
+          scp -i "$HOME/.ssh/oracle_deploy" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no \
+            backend/docker-compose.caddy.yml \
+            "$ORACLE_USER@$ORACLE_HOST:basarat/docker-compose.caddy.yml"
+          scp -i "$HOME/.ssh/oracle_deploy" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no \
+            backend/caddy/Caddyfile \
+            "$ORACLE_USER@$ORACLE_HOST:basarat/caddy/Caddyfile"
           scp -i "$HOME/.ssh/oracle_deploy" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no \
             backend/monitoring/prometheus.yml \
             "$ORACLE_USER@$ORACLE_HOST:basarat/monitoring/prometheus.yml"
@@ -217,7 +224,7 @@ jobs:
             | ssh -i "$HOME/.ssh/oracle_deploy" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no "$ORACLE_USER@$ORACLE_HOST" \
                 "docker login ghcr.io --username iahmedd-k --password-stdin"
           ssh -i "$HOME/.ssh/oracle_deploy" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no "$ORACLE_USER@$ORACLE_HOST" \
-            "cd \"\$HOME/basarat\" && COMPOSE='docker compose --env-file .env --env-file .env.monitoring -f docker-compose.yml -f docker-compose.monitoring.yml' && BACKEND_IMAGE='$IMAGE' \$COMPOSE pull && BACKEND_IMAGE='$IMAGE' \$COMPOSE stop app celery-worker celery-beat migrate || true && BACKEND_IMAGE='$IMAGE' \$COMPOSE rm -f -s app celery-worker celery-beat migrate || true && docker container prune -f || true && BACKEND_IMAGE='$IMAGE' \$COMPOSE up -d --remove-orphans --wait --wait-timeout 300 && \$COMPOSE ps"
+            "cd \"\$HOME/basarat\" && COMPOSE='docker compose --env-file .env --env-file .env.monitoring -f docker-compose.yml -f docker-compose.monitoring.yml -f docker-compose.caddy.yml' && BACKEND_IMAGE='$IMAGE' \$COMPOSE pull && BACKEND_IMAGE='$IMAGE' \$COMPOSE stop app celery-worker celery-beat migrate || true && BACKEND_IMAGE='$IMAGE' \$COMPOSE rm -f -s app celery-worker celery-beat migrate || true && docker container prune -f || true && BACKEND_IMAGE='$IMAGE' \$COMPOSE up -d --remove-orphans --wait --wait-timeout 300 && \$COMPOSE ps"
 
       - name: Prune unused Docker images
         if: always()

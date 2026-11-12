@@ -11,6 +11,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from celery.exceptions import SoftTimeLimitExceeded
+from sqlalchemy.exc import DBAPIError, OperationalError, SQLAlchemyError
 
 from app.celery_app import celery
 
@@ -32,7 +33,7 @@ def _compute_metrics(rows: list) -> dict:
     accuracy = correct / total if total else 0
 
     # Per-class metrics
-    classes = ["bullish", "bearish", "sideways"]
+    classes = ["bullish", "bearish", "sideways", "uncertain"]
     per_class = {}
     for cls in classes:
         tp = sum(1 for p, a in rows if p == cls and a == cls)
@@ -72,8 +73,13 @@ def _compute_abstention_rate(rows: list) -> float:
     return round(uncertain / len(rows), 4)
 
 
-@celery.task(name="app.tasks.model_monitoring.monitor_performance")
-def monitor_model_performance_task():
+@celery.task(
+    name="app.tasks.model_monitoring.monitor_performance",
+    bind=True,
+    max_retries=2,
+    default_retry_delay=120,
+)
+def monitor_model_performance_task(self):
     """Monitor model performance over sliding windows.
 
     Computes metrics for the last 7, 30, and 60 days where enough
@@ -85,20 +91,21 @@ def monitor_model_performance_task():
         import pandas as pd
         from sqlalchemy import text as sql_text
 
-        session = _get_sync_session()
         today = date.today()
+        cutoff = today - timedelta(days=60)
 
-        # Load all resolved predictions
-        result = session.execute(
-            sql_text(
-                """SELECT symbol, horizon, predicted_direction, actual_direction,
-                          was_correct, as_of_date, target_date, model_version
-                FROM predictions
-                WHERE actual_direction IS NOT NULL
-                ORDER BY target_date DESC"""
-            )
-        ).fetchall()
-        session.close()
+        with _get_sync_session() as session:
+            result = session.execute(
+                sql_text(
+                    """SELECT symbol, horizon, predicted_direction, actual_direction,
+                              was_correct, as_of_date, target_date, model_version
+                    FROM predictions
+                    WHERE actual_direction IS NOT NULL
+                      AND target_date >= :cutoff
+                    ORDER BY target_date DESC"""
+                ),
+                {"cutoff": cutoff},
+            ).fetchall()
 
         if not result:
             log.info("[MONITOR] No resolved predictions to analyze")
@@ -179,10 +186,16 @@ def monitor_model_performance_task():
 
     except SoftTimeLimitExceeded:
         log.error("[MONITOR] Monitoring task timed out")
-        return {"status": "timeout"}
+        raise
+    except (OperationalError, DBAPIError) as exc:
+        log.warning("[MONITOR] Transient database failure; retrying: %s", exc)
+        raise self.retry(exc=exc, countdown=120)
+    except SQLAlchemyError:
+        log.exception("[MONITOR] Database monitoring failed")
+        raise
     except Exception:
         log.exception("[MONITOR] Monitoring task failed")
-        return {"status": "error"}
+        raise
 
 
 @celery.task(name="app.tasks.model_monitoring.detect_drift")
@@ -266,4 +279,4 @@ def detect_drift_task():
 
     except Exception:
         log.exception("[DRIFT] Drift detection failed")
-        return {"status": "error"}
+        raise

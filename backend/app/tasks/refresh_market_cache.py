@@ -217,6 +217,11 @@ async def _refresh_quotes_and_optional_reference(
         raise
     finally:
         await close_async_redis_client()
+        try:
+            from app.db.base import engine
+            await engine.dispose()
+        except Exception:
+            pass
 
 
 @celery.task(
