@@ -315,8 +315,13 @@ export default function AuthModal({
 
         {/* Modal Header */}
         <div className="text-center mb-6">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 text-[11px] font-bold uppercase tracking-wider mb-2">
-            Basarat PSX
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 mb-2">
+            <div className="flex items-end gap-0.5 h-4" aria-hidden="true">
+              <span className="w-1 h-2 rounded-full bg-emerald-500/70" />
+              <span className="w-1 h-3 rounded-full bg-emerald-600" />
+              <span className="w-1 h-4 rounded-full bg-emerald-400" />
+            </div>
+            <span className="text-[11px] font-bold uppercase tracking-wider">Basarat PSX</span>
           </div>
           <h2 id="auth-modal-title" className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
             {mode === 'login' && 'Sign in to Basarat'}

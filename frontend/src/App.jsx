@@ -16,8 +16,7 @@ import ShariahBadge from './components/ShariahBadge'
 import SearchModal from './components/SearchModal'
 import ProHeader from './components/ProHeader'
 import NewsCard from './components/NewsCard'
-import MarketStatusWidget from './components/MarketStatusWidget'
-import ArticleDetailPage from './components/ArticleDetailPage'
+import LegalPages from './components/LegalPages'
 import ArticleDetailModal from './components/ArticleDetailModal'
 import MarketActivityPage from './components/MarketActivityPage'
 import RiskPage from './components/RiskPage'
@@ -25,8 +24,6 @@ import StockDetail from './components/StockDetail'
 import PortfolioPage from './components/PortfolioPage'
 import WatchlistPage from './components/WatchlistPage'
 import ShariahPage from './components/ShariahPage'
-import VerifyEmailPage from './components/VerifyEmailPage'
-import ForgotPasswordFlow from './components/ForgotPasswordFlow'
 import LandingPage from './components/LandingPage'
 import CuratedMarketCard from './components/CuratedMarketCard'
 import AuthModal from './components/AuthModal'
@@ -38,7 +35,13 @@ const initialLogin = { email: '', password: '' }
 const initialSignup = { full_name: '', email: '', password: '', confirmPassword: '' }
 
 function BrandMark() {
-  return <div className="brand-mark" aria-hidden="true"><span /><span /><span /></div>
+  return (
+    <div className="flex items-end gap-0.5 h-6" aria-hidden="true">
+      <span className="w-1.5 h-3 rounded-full bg-emerald-500/70" />
+      <span className="w-1.5 h-4.5 rounded-full bg-emerald-600" />
+      <span className="w-1.5 h-6 rounded-full bg-emerald-400" />
+    </div>
+  )
 }
 
 function MenuIcon() {
@@ -211,7 +214,7 @@ function AuthPage({ mode, onModeChange, onAuthenticated, onRequireVerification, 
             {!isSubmitting && <span aria-hidden="true">→</span>}
           </button>
         </form>
-        <p className="terms">By continuing, you agree to our <a href="#terms">Terms</a> and <a href="#privacy">Privacy Policy</a>.</p>
+        <p className="terms">By continuing, you agree to our <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.</p>
       </div>
     </AuthShell>
   )
@@ -1962,6 +1965,8 @@ function getRoute() {
   if (path === '/forgot-password' || path === '/verify-reset-code' || path === '/reset-password') return 'forgot'
   if (path === '/signup') return 'signup'
   if (path === '/login') return 'login'
+  if (path === '/privacy') return 'privacy'
+  if (path === '/terms') return 'terms'
   return 'dashboard'
 }
 
@@ -2209,6 +2214,8 @@ function App() {
       risk: 'Risk Analytics · Basarat',
       settings: 'Settings · Basarat',
       stock: stockSymbol ? `${stockSymbol} · Basarat` : 'Stock Detail · Basarat',
+      privacy: 'Privacy Policy · Basarat Educational FYP',
+      terms: 'Terms of Service · Basarat Educational FYP',
     }
     const currentKey = !user
       ? (route === 'verify-email' ? 'verify-email' : route === 'forgot' ? 'forgot' : route === 'signup' ? 'signup' : route === 'login' ? 'login' : route === 'dashboard' ? 'landing' : route)
@@ -2253,6 +2260,10 @@ function App() {
   }
 
   if (isLoading) return <div className="loading-screen">Loading your secure workspace…</div>
+
+  if (route === 'privacy' || route === 'terms') {
+    return <LegalPages page={route} />
+  }
 
   const navigation = {
     dashboard: () => navigate('/'),

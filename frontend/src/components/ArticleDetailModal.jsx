@@ -40,17 +40,16 @@ export default function ArticleDetailModal({ article, onClose, onStock }) {
   const [loadingFundamentals, setLoadingFundamentals] = useState(false)
   const [copied, setCopied] = useState(false)
 
-  if (!article) return null
-
-  const symbol = article.symbol || (article.symbols?.[0]?.symbol || article.symbols?.[0]) || null
-  const sourceName = article.source?.name || 'PSX'
-  const timeLabel = formatRelativeTime(article.published_at)
-  const categoryLabel = article.categoryLabel || 'Financial Announcement'
-  const sourceUrl = article.url || article.external_url || ''
+  const symbol = article?.symbol || (article?.symbols?.[0]?.symbol || article?.symbols?.[0]) || null
+  const sourceName = article?.source?.name || 'PSX'
+  const timeLabel = formatRelativeTime(article?.published_at)
+  const categoryLabel = article?.categoryLabel || 'Financial Announcement'
+  const sourceUrl = article?.url || article?.external_url || ''
   const hasValidSource = Boolean(sourceUrl && sourceUrl.startsWith('http'))
 
   // Close on Escape key press and lock background scroll
   useEffect(() => {
+    if (!article) return
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') onClose?.()
     }
@@ -62,7 +61,7 @@ export default function ArticleDetailModal({ article, onClose, onStock }) {
       window.removeEventListener('keydown', handleKeyDown)
       document.body.style.overflow = originalOverflow
     }
-  }, [onClose])
+  }, [article, onClose])
 
   // Fetch company fundamentals from backend API if symbol is available
   useEffect(() => {
@@ -77,7 +76,7 @@ export default function ArticleDetailModal({ article, onClose, onStock }) {
 
   // Extract Key Findings from summary or announcement text
   const keyFindings = useMemo(() => {
-    if (!article.summary) return []
+    if (!article?.summary) return []
     // Split summary by sentences or bullet characters
     const sentences = article.summary
       .split(/(?<=[.?!])\s+/)
@@ -89,10 +88,11 @@ export default function ArticleDetailModal({ article, onClose, onStock }) {
       return sentences.slice(0, 4)
     }
     return [article.summary.trim()]
-  }, [article.summary])
+  }, [article?.summary])
 
   // Compile strictly backend-derived financial indicators
   const metricsList = useMemo(() => {
+    if (!article) return []
     const list = []
     const ratios = fundamentals?.ratios
     const equity = fundamentals?.equity_profile
@@ -201,8 +201,9 @@ export default function ArticleDetailModal({ article, onClose, onStock }) {
     }
   }
 
-  const displaySummary = article.summary || ''
+  if (!article) return null
 
+  const displaySummary = article.summary || ''
 
   return (
     <div

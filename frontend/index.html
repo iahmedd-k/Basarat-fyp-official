@@ -2,32 +2,44 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/logo_120.png" />
-    <link rel="apple-touch-icon" href="/logo_120.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0b1f2a" />
-    <meta
-      name="description"
-      content="Basarat is an AI-powered investment intelligence platform for Pakistan Stock Exchange market insight, quantitative research, and portfolio perspective."
-    />
+    <meta name="description" content="Basarat is an educational final-year project focused on Pakistan Stock Exchange research, market intelligence, portfolio learning tools, and Shariah screening." />
+    <meta name="keywords" content="Basarat, PSX, Pakistan Stock Exchange, educational market research, FYP, stock analysis, Shariah screening" />
+    <meta name="author" content="Basarat FYP Project" />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#087d71" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Basarat — Market insight, made clearer" />
-    <meta
-      property="og:description"
-      content="AI-powered investment intelligence for the Pakistan Stock Exchange."
-    />
-    <meta property="og:image" content="/logo_120.png" />
+    <meta property="og:site_name" content="Basarat" />
+    <meta property="og:title" content="Basarat | Educational PSX Market Research" />
+    <meta property="og:description" content="An educational final-year project for exploring Pakistan Stock Exchange data, market research, portfolio concepts, and Shariah screening." />
+    <meta property="og:image" content="/favicon.svg" />
+    <meta property="og:image:type" content="image/svg+xml" />
     <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="Basarat — Market insight, made clearer" />
-    <meta
-      name="twitter:description"
-      content="AI-powered investment intelligence for the Pakistan Stock Exchange."
-    />
-    <meta name="twitter:image" content="/logo_120.png" />
-    <title>Basarat — Market insight, made clearer</title>
+    <meta name="twitter:title" content="Basarat | Educational PSX Market Research" />
+    <meta name="twitter:description" content="An educational final-year project for exploring Pakistan Stock Exchange data and market research." />
+    <meta name="twitter:image" content="/favicon.svg" />
+    <title>Basarat | Educational PSX Market Research</title>
+    <script>
+      window.addEventListener('error', function(e) {
+        console.error('[Basarat Fatal Error]:', e);
+        var div = document.getElementById('fatal-error-display');
+        if (!div) {
+          div = document.createElement('div');
+          div.id = 'fatal-error-display';
+          div.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:#fff5f5;color:#b91c1c;padding:30px;font-family:monospace;font-size:14px;z-index:999999;overflow:auto;';
+          document.body ? document.body.appendChild(div) : document.documentElement.appendChild(div);
+        }
+        div.innerHTML = '<h2 style="margin-top:0">⚠️ Application Startup Error</h2><p><strong>' + (e.message || 'Script error') + '</strong></p><pre style="background:#fee2e2;padding:15px;border-radius:8px;overflow-x:auto">' + (e.error && e.error.stack ? e.error.stack : (e.filename + ':' + e.lineno)) + '</pre><button onclick="localStorage.clear();sessionStorage.clear();location.reload()" style="background:#b91c1c;color:#fff;border:none;padding:10px 20px;border-radius:6px;cursor:pointer;font-weight:bold;margin-top:10px">Clear Storage &amp; Reload</button>';
+      });
+      window.addEventListener('unhandledrejection', function(e) {
+        console.error('[Basarat Unhandled Rejection]:', e.reason);
+      });
+    </script>
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

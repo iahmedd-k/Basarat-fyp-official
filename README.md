@@ -2,25 +2,29 @@
 
 [![Python Version](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110%2B-009688.svg?logo=fastapi)](https://fastapi.tiangolo.com)
+[![React](https://img.shields.io/badge/React-19-61DAFB.svg?logo=react)](https://react.dev/)
+[![Vite](https://img.shields.io/badge/Vite-8.3-646CFF.svg?logo=vite)](https://vitejs.dev/)
+[![Android](https://img.shields.io/badge/Android-Kotlin%20%2F%20XML%20Material%203-3DDC84.svg?logo=android)](https://developer.android.com/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16.0-4169E1.svg?logo=postgresql)](https://www.postgresql.org/)
 [![Redis](https://img.shields.io/badge/Redis-7.0-DC382D.svg?logo=redis)](https://redis.io/)
 [![Celery](https://img.shields.io/badge/Celery-Distributed%20Workers-37814A.svg?logo=celery)](https://docs.celeryq.dev/)
 [![ML Engine](https://img.shields.io/badge/AI%2FML-BiGRU%20%2B%20XGBoost%20v3-FF6F00.svg)](docs/09-ai-ml/README.md)
-[![Test Suite](https://img.shields.io/badge/tests-204%20passed%20(100%25)-brightgreen.svg)](docs/06-testing/testing-strategy.md)
+[![Test Suite](https://img.shields.io/badge/tests-635%20passed%20(100%25)-brightgreen.svg)](docs/06-testing/testing-strategy.md)
 [![License](https://img.shields.io/badge/license-Proprietary%20%2F%20Academic-lightgrey.svg)]()
 
-> **Basarat** is an enterprise-grade AI-powered financial intelligence and quantitative recommendation platform purpose-built for the **Pakistan Stock Exchange (PSX)**. It unifies real-time PSX data feeds, hybrid machine learning price directional forecasting, FinBERT financial sentiment analysis, mathematical portfolio risk analytics (VaR/CVaR/Monte Carlo), Shariah compliance screening (KMI-30 rules), and a contextual RAG AI Investment Copilot into a high-performance backend API.
+> **Basarat** is a full-stack, enterprise-grade AI financial intelligence and quantitative recommendation platform purpose-built for the **Pakistan Stock Exchange (PSX)**. It unifies real-time PSX market feeds, hybrid machine learning directional forecasting, FinBERT financial sentiment analysis, mathematical portfolio risk analytics (VaR/CVaR/Monte Carlo), Shariah compliance screening (KMI-30 rules), and a contextual RAG AI Copilot into a unified ecosystem spanning a **FastAPI backend**, a **React 19 web application**, and a **native Android mobile client**.
 
 ---
 
-## 🌐 Live Deployment & Interactive Web Endpoints
+## 🌐 Live Production Endpoints
 
 | Resource | URL Link | Description |
 |---|---|---|
-| **Live Production API Gateway** | [https://api.basarat.live](https://api.basarat.live) | Root service gateway with health and readiness status |
-| **Interactive Swagger API Docs** | [https://api.basarat.live/docs](https://api.basarat.live/docs) | Interactive OpenAPI 3.1 schema for testing all 25 domain routers |
-| **Interactive Architecture Diagram**| [https://api.basarat.live/architecture](https://api.basarat.live/architecture) | Live web-based dynamic architecture visualization |
-| **Alternative ReDoc Docs** | [https://api.basarat.live/redoc](https://api.basarat.live/redoc) | Clean formatted REST endpoint specifications |
+| **Production API Gateway** | [https://api.basarat.live](https://api.basarat.live) | Production REST & WebSocket gateway on Oracle Cloud Infrastructure |
+| **Interactive Swagger API Docs** | [https://api.basarat.live/docs](https://api.basarat.live/docs) | Interactive OpenAPI 3.1 specification for all 25 domain routers |
+| **Interactive Architecture Topology**| [https://api.basarat.live/architecture](https://api.basarat.live/architecture) | Dynamic browser-rendered platform architecture map |
+| **Alternative ReDoc Specification** | [https://api.basarat.live/redoc](https://api.basarat.live/redoc) | Clean formatted API reference manual |
+| **Production Health Endpoint** | [https://api.basarat.live/health](https://api.basarat.live/health) | Live service heartbeat and readiness probe |
 
 ---
 
@@ -29,13 +33,15 @@
 ```mermaid
 flowchart TD
     subgraph ClientLayer ["Client Layer"]
-        ANDROID["Android Mobile App<br/>(Kotlin / Jetpack Compose / MVI)"]
+        WEB["React 19 / Vite Web Platform<br/>(Tailwind CSS / Lucide / Responsive)"]
+        ANDROID["Android Mobile App<br/>(Kotlin / Clean Architecture + MVVM / Material 3)"]
     end
 
     subgraph ServiceFleet ["Application Service Tier (Oracle Cloud Infrastructure)"]
+        CADDY["Caddy 2 Reverse Proxy<br/>- Automatic Let's Encrypt TLS<br/>- Cloudflare Integration<br/>- WebSocket Connection Proxying"]
         FASTAPI["FastAPI Async API Gateway & Server<br/>- 25 Domain Routers & Auth Middleware<br/>- SlowAPI IP/User Rate Limiting<br/>- Correlation ID (X-Request-ID) Tracing<br/>- RAG AI Copilot (Groq Llama 3.3 70B)"]
         CELERY_W["Celery Distributed Workers<br/>- Post-Market Data Ingestion Pipeline<br/>- Multi-Source News Scraper & FinBERT Sentiment<br/>- Dynamic Alert Trigger Engine"]
-        CELERY_B["Celery Beat Scheduler<br/>(Mon-Fri Cron Schedules)"]
+        CELERY_B["Celery Beat Scheduler<br/>(Mon-Fri Cron Schedules & Heartbeat)"]
     end
 
     subgraph MLSubsystem ["AI / ML Quantitative Subsystem"]
@@ -49,7 +55,9 @@ flowchart TD
         REDIS[("Redis 7 In-Memory Store<br/>Pub/Sub Quotes, Rate Limits, Celery Broker")]
     end
 
-    ANDROID -->|HTTPS / WSS| FASTAPI
+    WEB -->|HTTPS / WSS| CADDY
+    ANDROID -->|HTTPS / WSS| CADDY
+    CADDY -->|Reverse Proxy| FASTAPI
     FASTAPI --> GRU_XGB
     FASTAPI --> QUANT
     FASTAPI --> POSTGRES
@@ -63,21 +71,35 @@ flowchart TD
     REDIS -.->|Live Price Pub/Sub| FASTAPI
 ```
 
-> 🔍 **Interactive Architecture Visualizer**: Explore the dynamic, live-rendered architecture topology directly in your browser at **[https://api.basarat.live/architecture](https://api.basarat.live/architecture)**.
-
 ---
 
-## 2. Core Platform Capabilities
+## 2. Core Application Pillars
 
-| Capability | Technical Implementation |
-|---|---|
-| **PSX Real-Time Tracking & Screener** | Real-time and end-of-day market data ingestion across 100+ PSX equities and major sector indices with Redis pub/sub streaming. |
-| **Hybrid Directional Forecasting** | Multi-horizon directional forecasting (5-Day, 10-Day, 20-Day) combining **Temporal Attention-BiGRU** and **XGBoost Classifier v3** with dynamic volatility-weighted blending. |
-| **Quantitative Recommendations** | 4-pillar deterministic multi-factor recommendation engine combining Technicals (35%), ML Forecasts (25%), Financial Sentiment (20%), and Valuation Fundamentals (20%) with strict stop-loss and target bounds. |
-| **FinBERT Market Sentiment** | Dedicated NLP pipeline ingesting Pakistani financial news (Dawn, Business Recorder, Profit) scored via Hugging Face **FinBERT**. |
-| **Portfolio Risk Engine** | Parametric, Historical, and Monte Carlo Value-at-Risk (**VaR**), Conditional VaR (**CVaR**), Sharpe/Sortino ratios, and macroeconomic stress testing. |
-| **Shariah Compliance Screening** | Automated financial ratio filtering based on SECP and KMI-30 Shariah governance standards (debt-to-assets, illiquid assets, non-compliant income purification). |
-| **RAG AI Investment Copilot** | Contextually grounded financial assistant powered by **Groq Llama 3.3 70B**, vector-augmented with live user portfolio metrics and market quotes. |
+The Basarat project is composed of three synchronized, production-ready modules:
+
+### 🖥️ 1. Web Frontend (`frontend/`)
+A responsive single-page financial terminal built with **React 19**, **Vite**, and **Tailwind CSS**:
+- **PSX Live Terminal**: Real-time market pulse, gainer/loser boards, sector heatmaps, and historical price charts.
+- **Stock Analysis Hub**: In-depth equity profiles, valuation metrics (P/E, P/B, EPS, ROE), and technical indicators (RSI, MACD, Bollinger Bands, ATR).
+- **Shariah Screening Explorer**: SECP / KMI-30 compliance audits, non-compliant income purification calculator, and debt-to-asset ratios.
+- **Portfolio & Risk Analytics**: Historical and Monte Carlo VaR simulations, stress-test matrices, and asset allocation pie charts.
+- **AI Investment Copilot**: Conversational assistant interface powered by Groq Llama 3.3 70B with streaming responses and stock citation links.
+- **Strict Brand Design**: Emerald palette (`#059669`, `#10b981`, `#34d399`), 3-pill brand mark, WCAG AA dark/light mode, zero raw emojis.
+
+### ⚙️ 2. Backend Services (`backend/`)
+An asynchronous microservice engine powered by **FastAPI**, **Celery**, **PostgreSQL 16**, and **Redis 7**:
+- **25 Domain Routers**: Authentication, quotes, portfolios, alerts, watchlists, news, sentiment, Shariah, recommendations, and health metrics.
+- **ML Predictive Subsystem**: Hybrid Attention-BiGRU sequential model and multi-horizon XGBoost classifiers (5-Day, 10-Day, 20-Day).
+- **Automated Ingestion Workers**: Scheduled Celery jobs fetching daily PSX settlement closes at 18:00 PKT and scraping Pakistani financial news.
+- **Automated Testing Suite**: 635 automated pytest tests (**359 unit + 276 API**) with a 100% passing record.
+- **Single Alembic Migration Graph**: Strictly maintained migration head for zero-downtime database upgrades.
+
+### 📱 3. Android Mobile Application (`android/`)
+A native mobile application built with **Kotlin**, **Clean Architecture + MVVM**, and **Material 3 (ViewBinding)**:
+- **Native Material 3 UI**: Clean Android experience optimized for performance on diverse device profiles.
+- **Real-Time Market Feeds**: Live price streaming via WebSocket protocol and asynchronous REST integration.
+- **Mobile Portfolio & Alerts**: Instant mobile push notifications for target prices, portfolio drawdowns, and market breaks.
+- **Offline Caching**: Room local database caching for seamless navigation during network drops.
 
 ---
 
@@ -97,19 +119,19 @@ Our production models are trained on **151,484 daily PSX rows (2020-03-12 to 202
 
 ## 4. Documentation Suite
 
-The project includes an exhaustive technical documentation suite located in the **[docs/](docs/README.md)** directory:
+The repository contains an exhaustive technical documentation suite located in the **[docs/](docs/README.md)** directory:
 
 | Module | Title | Key Documents |
 |---|---|---|
-| **01-Project** | **[Project & SDLC](docs/01-project/)** | **[SDLC Methodology](docs/01-project/software-development-life-cycle.md)**, [Project Overview](docs/01-project/project-overview.md), [SRS Requirements](docs/01-project/functional-requirements.md), [NFRs](docs/01-project/non-functional-requirements.md) |
-| **02-Architecture** | **[Architecture & SDD](docs/02-architecture/)** | **[Software Design Document (SDD)](docs/02-architecture/software-design-document.md)**, [HLD System Arch](docs/02-architecture/system-architecture.md), [LLD API Arch](docs/02-architecture/api-architecture.md), [Database ERD](docs/02-architecture/database-design.md), [ADR Decisions](docs/02-architecture/decisions/) |
-| **03-API** | **[API Specifications](docs/03-api/)** | [Endpoint Catalog](docs/03-api/api-overview.md), [Authentication](docs/03-api/authentication.md), [Error Contracts](docs/03-api/error-handling.md), [Mobile API Contract](docs/03-api/recommendation-api-mobile-contract.md) |
-| **04-Development** | **[Development Guides](docs/04-development/)** | [Project Structure](docs/04-development/project-structure.md), [Local Setup](docs/04-development/development-setup.md), [Environment Config](docs/04-development/environment-variables.md), [Coding Standards](docs/04-development/coding-standards.md) |
+| **01-Project** | **[Project & SDLC](docs/01-project/)** | [SDLC Methodology](docs/01-project/software-development-life-cycle.md), [Project Overview](docs/01-project/project-overview.md), [SRS Requirements](docs/01-project/functional-requirements.md) |
+| **02-Architecture** | **[Architecture & SDD](docs/02-architecture/)** | [Software Design Document (SDD)](docs/02-architecture/software-design-document.md), [HLD System Arch](docs/02-architecture/system-architecture.md), [Database ERD](docs/02-architecture/database-design.md) |
+| **03-API** | **[API Specifications](docs/03-api/)** | [Endpoint Catalog](docs/03-api/api-overview.md), [Authentication](docs/03-api/authentication.md), [Error Contracts](docs/03-api/error-handling.md) |
+| **04-Development** | **[Development Guides](docs/04-development/)** | [Project Structure](docs/04-development/project-structure.md), [Local Setup](docs/04-development/development-setup.md), [Coding Standards](docs/04-development/coding-standards.md) |
 | **05-Security** | **[Security & Governance](docs/05-security/)** | [Security Architecture](docs/05-security/security.md), [RBAC Authorization](docs/05-security/authorization.md), [Data Protection](docs/05-security/data-protection.md) |
 | **06-Testing** | **[Quality Assurance](docs/06-testing/)** | [Testing Strategy](docs/06-testing/testing-strategy.md), [Master Test Plan](docs/06-testing/test-plan.md), [Test Cases Catalog](docs/06-testing/test-cases.md) |
-| **07-Deployment** | **[DevOps & Deployment](docs/07-deployment/)** | [Deployment Guide](docs/07-deployment/deployment.md), [Oracle Cloud Deployment](docs/07-deployment/oracle-deployment.md), [CI/CD Pipelines](docs/07-deployment/ci-cd.md), [Infrastructure](docs/07-deployment/infrastructure.md) |
+| **07-Deployment** | **[DevOps & Deployment](docs/07-deployment/)** | [Deployment Guide](docs/07-deployment/deployment.md), [Oracle Cloud Deployment](docs/07-deployment/oracle-deployment.md), [CI/CD Pipelines](docs/07-deployment/ci-cd.md) |
 | **08-Operations** | **[Operations & Runbooks](docs/08-operations/)** | [Monitoring & Health](docs/08-operations/monitoring.md), [Troubleshooting Guide](docs/08-operations/troubleshooting.md), [Execution Runbook](docs/08-operations/execution-runbook.md) |
-| **09-AI-ML** | **[AI/ML Deep Dives](docs/09-ai-ml/)** | [AI/ML Index](docs/09-ai-ml/README.md), [Dataset Specs](docs/09-ai-ml/01-dataset.md), [Feature Engineering](docs/09-ai-ml/03-feature-engineering.md), [Evaluation Results](docs/09-ai-ml/06-model-evaluation-results.md), [Viva Defense Guide](docs/09-ai-ml/viva-preparation-guide.md) |
+| **09-AI-ML** | **[AI/ML Deep Dives](docs/09-ai-ml/)** | [AI/ML Index](docs/09-ai-ml/README.md), [Feature Engineering](docs/09-ai-ml/03-feature-engineering.md), [Viva Defense Guide](docs/09-ai-ml/viva-preparation-guide.md) |
 
 ---
 
@@ -117,53 +139,62 @@ The project includes an exhaustive technical documentation suite located in the 
 
 ```text
 Basarat-fyp-official/
-├── docs/                               # Master Technical Documentation Suite
-│   ├── 01-project/                     # SDLC, scope, requirements (SRS/NFRs)
-│   ├── 02-architecture/                # Master SDD, HLD/LLD, C4 diagrams, ERDs, ADRs
-│   ├── 03-api/                         # REST & WebSocket endpoint contracts
-│   ├── 04-development/                 # Setup guides, coding standards, configs
-│   ├── 05-security/                    # Threat modeling, RBAC, PII protection
-│   ├── 06-testing/                     # QA test plans, automated test reports
-│   ├── 07-deployment/                  # Docker Compose, Oracle OCI, CI/CD
-│   ├── 08-operations/                  # Runbooks, monitoring, production reviews
-│   ├── 09-ai-ml/                       # Complete AI/ML lifecycle & Viva guide
-│   └── README.md                       # Documentation index and reading paths
+├── .agents/                            # Central agent operating rules (AGENTS.md)
+├── .github/workflows/                  # Automated CI/CD pipelines (backend-ci, deploy-oracle, deploy-ec2)
 │
 ├── backend/                            # FastAPI Production Backend Service
+│   ├── alembic/                        # Database migration versions (Single head: w3x4y5z6a8)
 │   ├── app/                            # Application Core
-│   │   ├── api/v1/                     # 22 Domain Routers (auth, stocks, portfolio, etc.)
+│   │   ├── api/v1/                     # 25 Domain Routers (auth, stocks, portfolio, etc.)
 │   │   ├── core/                       # App settings, DB sessions, security, logging
 │   │   ├── db/                         # Base models and database initializers
 │   │   ├── middleware/                 # Rate limiting, Request-ID, error handlers
 │   │   ├── ml/                         # ML feature pipelines, inference engines, trainers
-│   │   │   ├── serving/                # Model loader and high-performance inference
-│   │   │   ├── v3/                     # Multi-horizon feature pipelines & training
-│   │   │   ├── training_xgb/           # XGBoost training workflows
-│   │   │   └── v2/                     # Legacy experimental models (preserved)
 │   │   ├── models/                     # SQLAlchemy async ORM entity definitions
 │   │   ├── schemas/                    # Pydantic v2 data validation schemas
-│   │   ├── services/                   # Business logic layer (recommendations, risk, quant)
+│   │   ├── services/                   # Business logic (recommendations, risk, Shariah, quant)
 │   │   └── tasks/                      # Celery background tasks & beat schedules
-│   ├── alembic/                        # Database migration scripts
-│   ├── data/                           # Canonical dataset & features parquet
-│   ├── deploy/                         # Production deployment definitions & guides
-│   ├── models/                         # Model Artifacts Store
-│   │   ├── production/v3/              # Active production models (GRU .keras + XGB .ubj)
-│   │   └── archive/                    # Archived legacy models & checkpoints
-│   ├── scripts/                        # Production operations & verified utilities
-│   │   └── archive/                    # Archived one-off debug/test scripts
-│   ├── tests/                          # 204 Passing Automated Pytest Suite
-│   │   ├── unit/                       # Unit tests for services, ML, and schemas
+│   ├── caddy/                          # Production Caddy reverse proxy configuration
+│   ├── data/                           # Canonical datasets & feature parquets
+│   ├── deploy/                         # Production systemd and deployment configurations
+│   ├── models/                         # Model Artifacts Store (GRU .keras + XGB .ubj)
+│   ├── monitoring/                     # Prometheus and Grafana dashboards
+│   ├── scripts/                        # Production operations, seeders, and data pipelines
+│   │   ├── seed/                       # Database seeders (demo users, admin, fundamentals)
+│   │   ├── data/                       # Data synchronization and backfill utilities
+│   │   ├── ml/                         # Production model retraining pipelines
+│   │   └── deploy/                     # Remote deploy automation
+│   ├── tests/                          # 635 Passing Automated Pytest Suite
+│   │   ├── unit/                       # Unit tests (359 tests)
+│   │   ├── api/                        # API endpoint tests (276 tests)
 │   │   ├── integration/                # Database and Redis integration tests
-│   │   ├── api/                        # API endpoint contract tests
 │   │   ├── e2e/                        # End-to-end user workflows
-│   │   └── security/                   # Auth, JWT, and rate limit tests
+│   │   ├── security/                   # Auth, JWT, and rate limit tests
+│   │   └── performance/                # Query and latency tests
 │   ├── docker-compose.yml              # Local development stack
-│   ├── docker-compose.production.yml   # Production container orchestration
-│   ├── dockerfile                      # Multi-stage optimized Docker build
+│   ├── docker-compose.oracle.yml       # Production Oracle ARM64 container stack
 │   └── requirements.txt                # Python runtime dependencies
 │
-└── .github/workflows/                  # Automated CI/CD Workflows
+├── frontend/                           # React 19 + Vite Web Application
+│   ├── public/                         # Public assets and 3-pill SVG favicon
+│   ├── src/                            # React application source
+│   │   ├── api/                        # Modular API client wrappers
+│   │   ├── components/                 # Reusable UI components, modals, and views
+│   │   ├── utils/                      # Formatting and utility functions
+│   │   ├── App.jsx                     # Root application router and views
+│   │   └── main.jsx                    # Application entry point
+│   ├── package.json                    # Node dependencies and scripts
+│   ├── vite.config.js                  # Vite bundler configuration
+│   └── vercel.json                     # Vercel deployment configuration
+│
+├── android/                            # Native Android Application
+│   ├── app/                            # Android application module (Kotlin)
+│   │   ├── src/main/java/              # MVI viewmodels, repositories, network DTOs
+│   │   └── src/main/res/               # Layouts, themes, drawables, vector assets
+│   ├── build.gradle.kts                # Gradle build scripts
+│   └── settings.gradle.kts             # Gradle project configuration
+│
+└── docs/                               # Master Technical Documentation Suite
 ```
 
 ---
@@ -172,123 +203,134 @@ Basarat-fyp-official/
 
 ### Prerequisites
 - **Python 3.11+**
+- **Node.js 20+ & npm**
 - **Docker & Docker Compose**
-- **PostgreSQL 16** (or run via Docker)
-- **Redis 7** (or run via Docker)
+- **Android Studio** (for Android client development)
 
-### 1. Clone & Setup Environment
+---
+
+### 1. Backend Setup
 
 ```bash
-git clone https://github.com/iahmedd-k/Basarat-fyp-official.git
 cd Basarat-fyp-official/backend
 
-# Create virtual environment
+# Create and activate virtual environment
 python -m venv .venv
 source .venv/bin/activate       # On Windows: .venv\Scripts\activate
 
 # Install dependencies
-pip install -r requirements.txt
+pip install -r requirements.txt pytest pytest-asyncio aiosqlite "xgboost>=2.0,<4"
 
 # Configure environment variables
 cp .env.example .env
+
+# Run database migrations
+python -m alembic upgrade head
+
+# Seed pre-configured demo and evaluator accounts
+python -m scripts.seed.seed_demo_users
+
+# Start API server with live reload
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-### 2. Run with Docker Compose (Recommended)
+---
 
-To launch the full stack (FastAPI, Celery Worker, Celery Beat, PostgreSQL 16, Redis 7):
+### 2. Frontend Web Setup
 
 ```bash
+cd Basarat-fyp-official/frontend
+
+# Install dependencies
+npm install
+
+# Start development server
+npm run dev
+```
+The web application will be live at `http://localhost:5173`. To create an optimized production build:
+```bash
+npm run build
+```
+
+---
+
+### 3. Android Client Setup
+
+1. Open `Basarat-fyp-official/android` in **Android Studio**.
+2. Sync the project with Gradle files.
+3. Configure `BASE_URL` in `gradle.properties` or build config to point to `http://10.0.2.2:8000` (Android Emulator loopback) or `https://api.basarat.live`.
+4. Run the project on an emulator (API 34+) or physical Android device.
+
+---
+
+### 4. Running the Full Stack with Docker Compose
+
+To launch all backend services (FastAPI, Celery Worker, Celery Beat, PostgreSQL 16, Redis 7) in containers:
+
+```bash
+cd Basarat-fyp-official/backend
 docker compose up --build
 ```
-
-The API will be available at `http://localhost:8000`. Interactive Swagger documentation is accessible at `http://localhost:8000/docs`.
-
-### Optional API Monitoring
-
-Set strong, unique `PROMETHEUS_METRICS_USERNAME`, `PROMETHEUS_METRICS_PASSWORD`,
-and `GRAFANA_ADMIN_PASSWORD` values in `backend/.env`, then run
-`make monitoring-up` from the repository root. Grafana is available at
-`http://localhost:3000`; see [Monitoring](docs/08-operations/monitoring.md) for
-the dashboard and metrics details.
-
-### 3. Run Manually for Local Development
-
-```bash
-# Apply database migrations
-alembic upgrade head
-
-# Seed verified demo and admin accounts (Pre-configured for evaluations)
-python -m scripts.seed_demo_users
-
-# Start FastAPI API server with live reload
-uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
-
-# Start Celery worker in a separate terminal
-celery -A app.celery_app worker --loglevel=info -Q health,default,market-live,news,fundamentals,ml-training,data-pipeline
-
-# Start Celery beat scheduler in a separate terminal
-celery -A app.celery_app beat --loglevel=info
-```
-
-### 4. Seeded Demo & Evaluator Accounts
-
-For live FYP defense, jury evaluation, and mobile client demoing, the following accounts are pre-seeded with active verified status (`is_verified = true`):
-
-| Account Type | Email Address | Username | Password | Role & Permissions | Pre-Loaded Feature Showcase |
-|---|---|---|---|:---:|---|
-| **Primary Demo Investor**<br/>*(Recommended for Demo)* | `demo@basarat.pk` | `demo_investor` | `TestPassword12345!` | `is_admin: false`<br/>`is_verified: true`<br/>`Tier: Pro (Active)`<br/>`Risk: Moderate` | • **Basarat Pro Access**: 50 AI Assistant queries/day, all ML forecast horizons, Shariah scanner.<br/>• **Diversified Portfolio**: 6 stocks (`SYS`, `ENGRO`, `MEBL`, `OGDC`, `HUBC`, `LUCK`) across 5 PSX sectors with buy transactions & PnL.<br/>• **Portfolio Risk Engine**: Calculated VaR (1.82%), CVaR (2.45%), Sharpe (1.64), and sector weightings.<br/>• **Full Watchlist**: 6 stocks with price target bounds and notes.<br/>• **Alerts & In-App Inbox**: Active price alert rules + 5 realistic market/dividend/AI notifications.<br/>• **AI Assistant Chat**: Multi-turn grounded conversations analyzing `SYS` 5D ML forecast and KMI-30 Shariah screening.<br/>• **Community Socials**: Authored stock/macro posts, comments, likes, and follower graph. |
-| **System Administrator** | `admin@basarat.pk` | `admin_master` | `TestPassword12345!` | `is_admin: true`<br/>`is_verified: true`<br/>`Tier: Pro (Active)` | Full administrative control, model registry inspection, user moderation, and system audit access. |
-| **Secondary Trader** | `trader2@basarat.pk` | `trader_two` | `TestPassword12345!` | `is_admin: false`<br/>`is_verified: true`<br/>`Tier: Pro (Active)` | Social counterpart for community interactions (comments on posts, mutual follows, and feed testing). |
-
-> **One-Command Seeding**: Run `python -m scripts.seed_demo_users` in the backend directory to reset or seed these accounts with all demo data on any PostgreSQL or SQLite environment.
+The API will be available at `http://localhost:8000` with Swagger docs at `http://localhost:8000/docs`.
 
 ---
 
 ## 7. Testing & Quality Verification
 
-Basarat adheres to a strict test-driven development and verification strategy. All 204 tests pass with 100% success rate:
+Basarat enforces a strict quality gate. All **635 automated backend tests** pass with a 100% success rate:
 
 ```bash
-cd backend
-pytest tests/unit/ -v
+cd Basarat-fyp-official/backend
+
+# Run unit tests (359 tests)
+python -m pytest tests/unit -v
+
+# Run API endpoint tests (276 tests)
+python -m pytest tests/api -v
+
+# Run complete test suite (635 tests)
+python -m pytest -q
 ```
 
 ```text
-======================= 204 passed, 2 warnings in 147.89s =======================
+======================= 635 passed in 314.01s (0:05:14) =======================
 ```
 
-To run complete verification across all test categories:
+Frontend linting and build validation:
 ```bash
-# Run all test suites
-pytest
-
-# Run security & authentication test suite
-pytest tests/security/
-
-# Run schema validation tests
-pytest tests/unit/test_schemas.py
+cd Basarat-fyp-official/frontend
+npm run lint                          # oxlint across all JSX components (0 errors)
+npm run build                         # Vite production build (0 errors)
 ```
 
 ---
 
-## 8. CI/CD & Deployment
+## 8. Cloud Fleet & Production Architecture
 
-- **Containerization**: Standardized multi-stage [dockerfile](backend/dockerfile) with embedded production ML model bundle (`models/production/v3/`).
-- **Oracle Cloud Production Fleet**: Containerized deployment on Oracle Cloud Infrastructure (OCI) Ampere A1 ARM64 VM (`193.123.84.223`) running FastAPI, Celery Worker, Celery Beat, and Redis ([oracle-deployment.md](docs/07-deployment/oracle-deployment.md)).
-- **Automated CI/CD Workflows**: GitHub Actions pipeline automating linting, test execution (204 unit tests), immutable Docker packaging on GHCR, and automated SSH cutover on pushes to `main` ([ci-cd.md](docs/07-deployment/ci-cd.md)).
+The production fleet runs containerized on **Oracle Cloud Infrastructure (OCI)** Ampere A1 ARM64 VM (`193.123.84.223`) secured behind **Caddy 2** and **Cloudflare**:
+
+| Service Container | Technology | Status | Role |
+|---|---|:---:|---|
+| **`basarat-caddy-1`** | Caddy 2 | **Healthy** | Automatic TLS/HTTPS termination, reverse proxy, WebSocket bridge |
+| **`basarat-app-1`** | FastAPI / Uvicorn | **Healthy** | Production REST API gateway, WebSocket hub, AI Copilot |
+| **`basarat-celery-worker-1`** | Celery 5.7 | **Healthy** | Distributed task processing, scrapers, ML inference pipelines |
+| **`basarat-celery-beat-1`** | Celery Beat | **Healthy** | Scheduled heartbeat, market sessions, and news ingestion cron |
+| **`basarat-postgres-1`** | PostgreSQL 16 Alpine | **Healthy** | Relational timeseries persistence (single migration head) |
+| **`basarat-redis-1`** | Redis 7 Alpine | **Healthy** | In-memory quote pub/sub, rate limit caches, Celery message broker |
+| **`basarat-prometheus-1`** | Prometheus v3.5 | **Active** | System metrics and endpoint latency time-series monitoring |
+| **`basarat-grafana-1`** | Grafana 12.1 | **Active** | Operations dashboards and real-time infrastructure alerts |
 
 ---
 
 ## 9. Academic Disclaimer & Attribution
 
-> **Final Year Project (FYP)**: This project was developed as a BS Computer Science Final Year Project. 
+> **Final Year Project (FYP)**: This platform was developed as an educational final-year project for BS Computer Science.
 > 
-> **Investment Disclaimer**: Basarat is an educational, analytical, and quantitative research tool. The forecasts, scores, and algorithmic recommendations generated by this platform do not constitute binding financial, legal, or investment advice. Trading in equities on the Pakistan Stock Exchange involves substantial financial risk.
+> **Regulatory Disclaimer**: Basarat is an educational, analytical, and quantitative research demonstration tool. The forecasts, scores, and algorithmic recommendations generated by this platform do **not** constitute licensed financial, legal, or investment advice. Trading in equities on the Pakistan Stock Exchange involves financial risk.
 
 ---
 
 ## 10. Authors & Contributors
 
 - **Basarat FYP Engineering Team**
-- **Institution**: Department of Computer Science
 - **Repository**: [iahmedd-k/Basarat-fyp-official](https://github.com/iahmedd-k/Basarat-fyp-official)

@@ -1025,7 +1025,7 @@ export default function AssistantPage({
 
             {/* Educational Disclaimer */}
             <p className="mt-1.5 text-center text-[10px] text-slate-400 dark:text-slate-500">
-              Basarat AI provides financial data analysis & research context. Not personalized financial advice.
+              Educational FYP demonstration only. Basarat AI provides research context, not professional or personalized financial advice.
             </p>
           </footer>
 

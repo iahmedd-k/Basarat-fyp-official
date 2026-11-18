@@ -784,65 +784,45 @@ export default function LandingPage({
               </div>
             </div>
             <p className="text-sm text-slate-500 leading-relaxed max-w-3xl">
-              Basarat is a Pakistan-focused financial intelligence platform designed to help users research stocks, understand market activity, screen Shariah compliance, and track their portfolio.
+              Basarat is a Pakistan-focused educational final-year project demonstrating stock research, market activity, Shariah screening, and portfolio concepts using market information.
             </p>
           </div>
 
           <hr className="border-slate-100" />
 
           {/* Platform Purpose & Disclaimer */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 text-xs leading-relaxed">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 text-xs leading-relaxed">
             <div className="space-y-2">
               <h3 className="font-bold text-slate-900 text-sm font-heading">Platform Purpose</h3>
               <p className="text-slate-500">
-                Basarat provides financial market information, stock research, market activity, portfolio tools, and Shariah compliance screening for educational and research purposes. The platform is designed to help users explore and understand information related to the Pakistan Stock Exchange.
+                Basarat is a Pakistan-focused educational final-year project (FYP). It presents market information, research tools, portfolio concepts, and Shariah screening for learning and academic demonstration purposes.
               </p>
             </div>
             <div className="space-y-2">
-              <h3 className="font-bold text-slate-900 text-sm font-heading">Disclaimer</h3>
+              <h3 className="font-bold text-slate-900 text-sm font-heading">Data & Legal Notice</h3>
               <p className="text-slate-500">
-                Basarat is intended for educational and research purposes only. Information provided on the platform should not be considered financial or investment advice. Users should conduct their own research before making investment decisions.
+                Market data is not sold or offered as a commercial data subscription. Data may be delayed or incomplete and is shown only for educational display and research. PSX and market-data providers may retain all applicable ownership and usage rights.
+              </p>
+            </div>
+            <div className="space-y-2">
+              <h3 className="font-bold text-slate-900 text-sm font-heading">Educational Disclaimer</h3>
+              <p className="text-slate-500">
+                Nothing on this platform is financial, investment, legal, or tax advice. Forecasts, indicators, recommendations, and Shariah outputs are not guarantees or investment instructions. Use at your own discretion and consult a licensed professional.
               </p>
             </div>
           </div>
 
           <hr className="border-slate-100" />
 
-          {/* Developed By — professional clean style */}
-          <div className="py-1">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400 mb-5 text-center">
-              Developed by
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-4">
-              {[
-                { name: 'Talal Umar', role: 'Full Stack Developer' },
-                { name: 'Ahmed Khan', role: 'Full Stack Developer' },
-                { name: 'Abdul Rehman', role: 'Full Stack Developer' },
-              ].map((dev, idx) => (
-                <div key={dev.name} className="flex items-center gap-3 group">
-                  {idx > 0 && (
-                    <span className="hidden sm:block w-px h-8 bg-slate-200 -ml-4" />
-                  )}
-                  {/* Initials avatar */}
-                  <div className="w-9 h-9 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
-                    <span className="text-[11px] font-black text-slate-600 tracking-tight">
-                      {dev.name.split(' ').map(n => n[0]).join('')}
-                    </span>
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-slate-800 leading-none">{dev.name}</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">{dev.role}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <hr className="border-slate-100" />
+          <nav aria-label="Legal information" className="flex justify-center gap-6 text-xs text-slate-500">
+            <a className="hover:text-emerald-700" href="/privacy">Privacy Policy</a>
+            <a className="hover:text-emerald-700" href="/terms">Terms of Service</a>
+          </nav>
 
           {/* Bottom copyright */}
-          <div className="text-center text-[11px] text-slate-400">
-            © {new Date().getFullYear()} Basarat Analytics. Real-time Pakistan Stock Exchange (PSX) market figures.
+          <div className="space-y-2 text-center text-[11px] text-slate-400">
+            <p>© {new Date().getFullYear()} Basarat — Educational FYP Project</p>
+            <p>Not affiliated with or endorsed by the Pakistan Stock Exchange or PSX regulators.</p>
           </div>
         </div>
       </footer>
