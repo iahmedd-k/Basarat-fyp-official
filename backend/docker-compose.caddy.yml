@@ -2,6 +2,9 @@ services:
   caddy:
     image: caddy:2
     restart: unless-stopped
+    networks:
+      default:
+        ipv4_address: 172.18.0.9
     ports:
       - "80:80"
       - "443:443"
@@ -16,3 +19,9 @@ services:
 volumes:
   caddy_data:
   caddy_config:
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.18.0.0/16

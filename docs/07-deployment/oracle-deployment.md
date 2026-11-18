@@ -72,6 +72,11 @@ docker compose --env-file .env -f docker-compose.yml restart app celery-worker
 
 ## Deploy and verify
 
+The Oracle Compose network reserves `172.18.0.9` for Caddy. Uvicorn trusts
+forwarded headers only from that proxy address so HTTPS discovery endpoints
+advertise `wss://` URLs without trusting forwarded headers from direct clients.
+Keep the Caddy IP and Uvicorn `--forwarded-allow-ips` value in sync.
+
 After the VM `.env` and GitHub environment secrets are ready, push a change to `main` or manually run the workflow. It builds and pushes the ARM64 image under the commit SHA, uploads the Compose file, runs the one-shot migrations, and waits for the API and Redis health checks.
 
 On the VM, inspect the deployment with:

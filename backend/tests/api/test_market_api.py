@@ -1,7 +1,7 @@
 """API tests for market endpoints."""
 
 from datetime import date
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from httpx import AsyncClient
@@ -76,6 +76,40 @@ class TestMarketIndices:
     async def test_indices_are_public(self, client: AsyncClient):
         resp = await client.get("/api/v1/market/indices")
         assert resp.status_code == 200
+
+
+@pytest.mark.api
+class TestMarketLiveDiscovery:
+    async def test_https_request_returns_secure_websocket_url(
+        self, client: AsyncClient, override_market
+    ):
+        override_market.quote_freshness.return_value = {"is_stale": True}
+        override_market.get_market_data.return_value = []
+
+        with (
+            patch(
+                "app.services.news_pipeline.market_schedule.market_status",
+                new_callable=AsyncMock,
+                return_value={
+                    "status": "closed",
+                    "timezone": "Asia/Karachi",
+                    "current_time_pkt": "2026-11-19T01:40:00+05:00",
+                },
+            ),
+            patch(
+                "app.services.news_pipeline.market_schedule.is_market_hours",
+                new_callable=AsyncMock,
+                return_value=False,
+            ),
+        ):
+            response = await client.get(
+                "https://testserver/api/v1/market/live"
+            )
+
+        assert response.status_code == 200
+        assert response.json()["transport"]["websocket_url"] == (
+            "wss://testserver/api/v1/ws/market"
+        )
 
 
 @pytest.mark.api
