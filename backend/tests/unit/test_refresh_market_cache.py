@@ -28,6 +28,10 @@ async def test_shared_market_refresh_orders_data_and_marks_each_dataset_ready(mo
     async def close_redis():
         return None
 
+    async def noop_dispose(self):
+        return None
+
+    monkeypatch.setattr("sqlalchemy.ext.asyncio.AsyncEngine.dispose", noop_dispose)
     monkeypatch.setattr(MarketService, "__new__", lambda cls: FakeMarketService())
     monkeypatch.setattr(
         "app.services.assistant_context_cache.warm_assistant_universe",

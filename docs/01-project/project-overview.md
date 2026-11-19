@@ -6,7 +6,7 @@
 
 ## Project Purpose
 
-Basarat is a comprehensive investment intelligence platform focused on the **Pakistan Stock Exchange (PSX)**. It provides retail investors with real-time market data, AI-driven stock price forecasting, sentiment analysis, portfolio management, risk analytics, and a social trading community — all through a mobile-first backend API designed for an Android client.
+Basarat is a comprehensive investment intelligence platform focused on the **Pakistan Stock Exchange (PSX)**. It provides retail and institutional investors with real-time market data, AI-driven stock price forecasting, sentiment analysis, portfolio management, risk analytics, and a social trading community — delivered across a responsive **Web Financial Terminal (React 19)** and a native **Android Mobile Application (Kotlin)** connected to an enterprise **FastAPI backend**.
 
 ## Problem Being Solved
 
@@ -28,7 +28,8 @@ Basarat consolidates these capabilities into a single platform.
 | **Islamic Investors** | Users requiring Shariah-compliant stock screening |
 | **Active Traders** | Users monitoring live market data and price alerts |
 | **Community Members** | Users sharing stock analysis and market discussion |
-| **Mobile Users** | Android app users (primary client) |
+| **Web Users** | Desktop & tablet investors using the React 19 financial terminal |
+| **Mobile Users** | Android smartphone users utilizing the native Kotlin client |
 
 ## Core Value Proposition
 
@@ -63,61 +64,43 @@ Basarat consolidates these capabilities into a single platform.
 | 15 | **ETFs & IPOs** | ETF directory, IPO calendar and tracking |
 | 16 | **WebSockets** | Live market quote streaming |
 
-## Technology Stack
+## Technology Stack Across Subsystems
 
-| Layer | Technology |
-|-------|-----------|
-| **Language** | Python 3.11.9 |
-| **Framework** | FastAPI |
-| **ORM** | SQLAlchemy 2.x (async) |
-| **Database** | PostgreSQL 16 (local) / Supabase (cloud) |
-| **Cache & Broker** | Redis 7 / Upstash (cloud) |
-| **Task Queue** | Celery 5.x with Redis broker |
-| **Authentication** | JWT (HS256) via python-jose, bcrypt |
-| **ML Framework** | TensorFlow 2.16 (GRU), XGBoost, scikit-learn |
-| **NLP** | HuggingFace FinBERT (Inference API) |
-| **LLM** | Groq API (OpenAI-compatible) |
-| **Email** | SendGrid API |
-| **Push Notifications** | Firebase Cloud Messaging (FCM) |
-| **Object Storage** | Cloudinary (community images) |
-| **Data Scraping** | BeautifulSoup4, pypsx-toolkit, psxdata, psx-data-reader |
-| **Containerization** | Docker, Docker Compose |
-| **CI/CD** | GitHub Actions → GHCR → Oracle Cloud Infrastructure (OCI) |
-| **Reverse Proxy** | Nginx (reverse proxy, rate limiting, and SSL) |
-| **API Documentation** | OpenAPI/Swagger (auto-generated) |
-| **Migration** | Alembic |
-| **Rate Limiting** | SlowAPI |
+| Layer | Subsystem | Technologies & Tools |
+|---|---|---|
+| **Web Frontend** | `frontend/` | React 19, Vite 8.3, Tailwind CSS 4, Lucide Icons, Fetch/WebSocket API |
+| **Android Mobile** | `android/` | Kotlin, Clean Architecture + MVVM, ViewBinding, Jetpack Navigation, Retrofit 2, Coroutines / StateFlow |
+| **Backend Services** | `backend/` | Python 3.11+, FastAPI (ASGI), Uvicorn, Celery 5.x, SQLAlchemy 2.0 (asyncpg / psycopg2) |
+| **Persistence & Cache** | Infrastructure | Supabase PostgreSQL 16 (cloud), Redis 7 (in-memory cache, broker, pub/sub) |
+| **Machine Learning** | Quantitative Core | Attention-BiGRU (TensorFlow 2.16), Multi-Horizon XGBoost, HuggingFace FinBERT NLP |
+| **RAG AI Copilot** | Intelligence | Groq Cloud API (Llama 3.3 70B Versatile), contextual prompt engineering |
+| **Ingress & Proxy** | Cloud Infrastructure | Caddy 2 (automated Let's Encrypt TLS termination, WebSocket proxying), Cloudflare |
+| **DevOps & CI/CD** | Automation | GitHub Actions (CI automated pytest), Docker Compose, Oracle Cloud Infrastructure (OCI Ampere A1) |
 
-## System Boundaries
+## System Ecosystem & Unified Repository
 
-The repository contains only the **backend** application. The Android mobile client is maintained in a separate repository. This backend exposes a RESTful + WebSocket API consumed by the Android app.
+The repository is structured as a unified monorepo housing all three client and server tiers:
+1. **`frontend/`**: The web platform providing interactive stock charts, live market tape, Shariah purification calculators, portfolio risk heatmaps, and streaming AI assistant chats.
+2. **`android/`**: The native mobile client engineered with Clean Architecture + MVVM, offline caching, and push notification handlers.
+3. **`backend/`**: The asynchronous microservice engine hosting 25 domain routers, Celery scheduled workers, and machine-learning models.
 
 ## External Integrations
 
 | Service | Purpose | Implementation Status |
 |---------|---------|----------------------|
 | **PSX Data Sources** | Market data scraping (pypsx-toolkit, psxdata, psx-data-reader) | Implemented |
-| **Groq API** | LLM for AI investment assistant | Implemented |
+| **Groq API** | LLM for AI investment assistant (Llama 3.3 70B) | Implemented |
 | **HuggingFace Inference API** | FinBERT sentiment analysis | Implemented |
-| **SendGrid** | Transactional email (OTP, password reset, alerts) | Implemented |
-| **Firebase FCM** | Android push notifications | Implemented (optional) |
+| **SendGrid / SMTP** | Transactional email (OTP, password reset, alerts) | Implemented |
+| **Firebase FCM** | Android push notifications | Implemented |
 | **Cloudinary** | Community post image uploads | Implemented |
-| **Google OAuth** | Social login | Implemented |
-| **Apple OAuth** | Social login | Implemented |
-| **Supabase** | Cloud PostgreSQL hosting | Implemented (production) |
-| **Upstash / Private Redis** | Redis cache & Celery broker | Implemented (production) |
+| **Google OAuth** | Social authentication | Implemented |
+| **Apple OAuth** | Social authentication | Implemented |
+| **Supabase** | Cloud PostgreSQL 16 hosting | Implemented (production) |
+| **Redis** | Redis cache & Celery broker | Implemented (production) |
 | **GitHub Container Registry (GHCR)** | Docker image registry | Implemented |
 | **Oracle Cloud Infrastructure (OCI)** | Production hosting (Ampere A1 ARM64 VM) | Implemented |
 
 ## Current Implementation Status
 
-The system is **fully implemented** and deployed to production on **Oracle Cloud Infrastructure (OCI)** at `https://api.basarat.live` (Swagger Docs: `https://api.basarat.live/docs`). All major modules are operational with CI/CD automation, containerized fleet, and health monitoring.
-
-## Major Limitations
-
-1. **Backend-only repository** — No frontend/mobile source code is included; the API serves an Android client built separately
-2. **Free-tier LLM constraints** — Groq free-tier imposes rate limits; fallback model configured
-3. **PSX data scraping** — Data depends on PSX website availability; circuit breaker pauses scraping on 403/429 responses
-4. **Single-region deployment** — Currently deployed on a single Oracle OCI ARM64 instance
-5. **Database backups** — Managed via Supabase cloud PostgreSQL automated retention
-6. **Live Market Hours** — Automated scraping tasks scheduled for Mon-Fri PSX trading sessions
+The platform is **fully implemented** and deployed to production on **Oracle Cloud Infrastructure (OCI)** at `https://api.basarat.live` (Swagger Docs: `https://api.basarat.live/docs`, Dynamic Architecture: `https://api.basarat.live/architecture`). All three application pillars (Web, Mobile, Backend) are synchronized with comprehensive automated test suites and live health monitoring.

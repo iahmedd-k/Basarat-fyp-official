@@ -1,40 +1,70 @@
 # Testing Strategy
 
-Basarat uses a multi-tiered test suite ensuring full code correctness, strict schema validation, security barriers, and live deployment verification.
+Basarat uses an enterprise-grade, multi-tiered quality assurance strategy ensuring code correctness, strict schema validation, UI build integrity, and live deployment verification across the entire platform ecosystem (**Backend**, **Frontend**, and **Android Client**).
 
 ---
 
-## 1. Testing Levels & Architecture
+## 1. Full-Stack Quality Assurance Matrix
 
-| Level | Location | Test Scope | Status |
+| Subsystem | Test Scope & Tools | Location | Metrics / Status |
 | :--- | :--- | :--- | :---: |
-| **Unit Tests** | `backend/tests/unit/` | Core business logic, FinBERT NLP pipeline, Risk models, OHLCV parsing, Alert evaluation, Stock search aliases | **342/342 Passed (100.0%)** |
-| **Security Tests** | `backend/tests/security/` | JWT token integrity, bcrypt hashing, tenant isolation, RBAC role checks, SQL injection & input sanitization | **20/20 Passed (100.0%)** |
-| **API Integration Tests** | `backend/tests/api/` | All 25 domain routers, error contracts, edge-case date range validations, Pydantic type constraints | **265/265 Passed (100.0%)** |
-| **Total Test Suite** | `backend/tests/` | Comprehensive test coverage across all subsystems | **627/627 Passed (100.0%)** |
-| **Live Production Gateway** | `https://api.basarat.live` | Live Swagger OpenAPI schema verification and probe validation | **100% Operational** |
+| **Backend Unit Tests** | Core business logic, FinBERT NLP pipeline, Risk models, OHLCV parsing, Alert evaluation, Stock aliases | `backend/tests/unit/` | **359/359 Passed (100.0%)** |
+| **Backend API Tests** | All 25 domain routers, error contracts, edge-case date range validations, Pydantic type constraints | `backend/tests/api/` | **276/276 Passed (100.0%)** |
+| **Total Backend Tests** | Comprehensive automated pytest suite (unit + api integration) | `backend/tests/` | **635/635 Passed (100.0%)** |
+| **Frontend Code Quality** | oxlint static analysis across React 19 JSX components | `frontend/` (`npm run lint`) | **0 Errors / Clean** |
+| **Frontend Production Build** | Vite 8.3 production bundling, tree-shaking, CSS optimization | `frontend/` (`npm run build`) | **Passing (<1s build time)** |
+| **Android JVM Unit Tests** | Domain models, ViewModel state transitions, use cases, DTO mappers | `android/` (`./gradlew testDebugUnitTest`) | **Passing (Plain JVM)** |
+| **Live Production Gateway** | Live Swagger OpenAPI schema verification and probe validation | `https://api.basarat.live` | **46/46 Passed (100.0%)** |
 
 ---
 
 ## 2. Test Execution Commands
 
+### Backend Automated Test Suite
 ```bash
-# Run full backend test suite (Unit + Security + API)
-pytest tests/ -v
+# Run all 635 backend tests
+python -m pytest -q
 
-# Run unit tests only
-pytest tests/unit/ -v
+# Run fast unit tests only (359 tests)
+python -m pytest tests/unit -q
 
-# Run API integration tests only
-pytest tests/api/ -v
+# Run API integration tests only (276 tests)
+python -m pytest tests/api -q
+```
 
-# Run security & auth authorization test suite
-pytest tests/security/ -v
+### Web Frontend Verification
+```bash
+cd frontend
+
+# Run linter
+npm run lint
+
+# Build production bundle
+npm run build
+```
+
+### Android Mobile Client Verification
+```bash
+cd android
+
+# Run unit tests on plain JVM
+./gradlew testDebugUnitTest       # Linux / macOS
+gradlew.bat testDebugUnitTest     # Windows
+
+# Assemble debug APK
+./gradlew assembleDebug           # Linux / macOS
+gradlew.bat assembleDebug         # Windows
+```
+
+### Unified Full-Stack Verification via Makefile
+```bash
+# Runs Python compilation check, unit tests, API tests, and frontend build
+make verify
 ```
 
 ---
 
-## 3. Unit Test Suite Coverage Breakdown
+## 3. Backend Unit Test Suite Coverage Breakdown
 
 | Unit Test Suite | Key Areas Tested |
 | :--- | :--- |
@@ -61,7 +91,7 @@ pytest tests/security/ -v
 
 The live production deployment at `https://api.basarat.live` is continuously monitored for:
 1. **HTTP Status Code**: Must return expected success code (`200 OK`, `201 Created`, or `204 No Content`).
-2. **Response Time (Latency)**: Average API response latency stays under 150ms for cached routes.
+2. **Response Time (Latency)**: Average API response latency stays under 160ms for cached routes.
 3. **Unified Error Contract**: All failure cases consistently return `{"success": false, "error": {"code": ..., "message": ...}}`.
 4. **Data Anomaly Verification**: Checks that numeric fields (prices, P/E, EPS, volumes, percentages) contain plausible positive/negative numbers rather than corrupted values.
-5. **Dynamic CRUD Lifecycles**: Executes real Creation $\to$ Modification $\to$ Deletion lifecycles for Watchlists, Alerts, Portfolio Trades, and Community Posts with automatic post-test cleanup.
+5. **WebSocket Health**: Periodic handshake, bidirectional ping/pong, and dynamic ticker subscription checks against `wss://api.basarat.live/api/v1/ws/market`.

@@ -130,6 +130,74 @@ def _materialize_database_history(output_dir: Path, symbols: list[str]) -> int:
     return len(grouped)
 
 
+def _sync_prices_to_database(session_date, results: list[dict], quote_map: dict[str, dict]) -> int:
+    """Synchronize fresh daily OHLCV rows from Redis into PostgreSQL stock_prices table."""
+    try:
+        import uuid
+        from decimal import Decimal
+        from sqlalchemy import text
+        from app.db.base import get_sync_session_factory
+
+        session_factory = get_sync_session_factory()
+        with session_factory() as session:
+            stock_rows = session.execute(
+                select(Stock.id, Stock.symbol).where(Stock.is_active.is_(True))
+            ).all()
+            stock_map = {str(row.symbol).strip().upper(): str(row.id) for row in stock_rows}
+
+            existing = session.execute(
+                select(StockPrice.stock_id).where(StockPrice.date == session_date)
+            ).scalars().all()
+            existing_sids = set(str(sid) for sid in existing)
+
+            to_insert = []
+            for res in results:
+                if res.get("status") != "ok":
+                    continue
+                sym = res.get("symbol")
+                if not sym or sym not in stock_map:
+                    continue
+                sid = stock_map[sym]
+                if sid in existing_sids:
+                    continue
+                quote = quote_map.get(sym) or {}
+                close_price = res.get("close")
+                if close_price is None or close_price <= 0:
+                    continue
+                open_price = quote.get("open") or close_price
+                high_price = quote.get("high") or max(open_price, close_price)
+                low_price = quote.get("low") or min(open_price, close_price)
+                volume = int(quote.get("volume") or res.get("volume") or 0)
+
+                to_insert.append({
+                    "id": uuid.uuid4().hex,
+                    "stock_id": sid,
+                    "date": session_date,
+                    "open": round(Decimal(float(open_price)), 2),
+                    "high": round(Decimal(float(high_price)), 2),
+                    "low": round(Decimal(float(low_price)), 2),
+                    "close": round(Decimal(float(close_price)), 2),
+                    "volume": volume,
+                    "adjusted_close": round(Decimal(float(close_price)), 2),
+                })
+
+            if to_insert:
+                session.execute(
+                    text("""
+                        INSERT INTO stock_prices (id, stock_id, date, open, high, low, close, volume, adjusted_close)
+                        VALUES (:id, :stock_id, :date, :open, :high, :low, :close, :volume, :adjusted_close)
+                    """),
+                    to_insert
+                )
+                session.commit()
+                log.info("Synchronized %d fresh daily OHLCV rows into PostgreSQL stock_prices table for %s", len(to_insert), session_date)
+                return len(to_insert)
+            return 0
+    except Exception as exc:
+        log.warning("Database synchronization during after-close scrape skipped or failed: %s", exc)
+        return 0
+
+
 def run_after_close_scrape(
     output_dir: Path | None = None,
     *,
@@ -251,12 +319,16 @@ def run_after_close_scrape(
         except Exception as exc:
             log.warning("Automatic post-scrape feature generation skipped or failed: %s", exc)
 
+    # Synchronize freshly updated daily prices directly into PostgreSQL stock_prices table
+    db_synced = _sync_prices_to_database(end, results, quote_map)
+
     summary = {
         "mode": "redis_after_close",
         "date_range": f"{end} -> {end}",
         "session_date": str(end),
         "total_symbols": len(symbols),
         "materialized_from_database": materialized,
+        "database_synced": db_synced,
         "ok": sum(result.get("status") == "ok" for result in results),
         "skipped": sum(result.get("status") == "skipped" for result in results),
         "errors": sum(result.get("status") == "error" for result in results),

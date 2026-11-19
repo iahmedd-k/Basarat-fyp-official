@@ -16,14 +16,19 @@ The System Context diagram illustrates how external users, client applications, 
 
 ```mermaid
 flowchart TD
-    subgraph Users ["Users & Client Tier"]
+    subgraph Users ["Users & Client Presentation Tier"]
         USER["Retail & Institutional Investors"]
-        ADMIN["System Administrators & Moderators"]
-        ANDROID["Basarat Mobile App (Android)<br/>Kotlin / Jetpack Compose"]
+        ADMIN["System Administrators & Content Moderators"]
+        WEB["Basarat Financial Web Terminal<br/>React 19 / Vite / Tailwind CSS 4"]
+        ANDROID["Basarat Native Mobile Client (Android)<br/>Kotlin / Clean Architecture + MVVM / Material 3"]
     end
 
-    subgraph BasaratCore ["Basarat System Boundary"]
-        BACKEND["Basarat Backend Platform<br/>FastAPI / Celery / Redis / PostgreSQL"]
+    subgraph ReverseProxy ["Edge & TLS Ingress Tier"]
+        CADDY["Caddy 2 Reverse Proxy<br/>- Let's Encrypt TLS Termination<br/>- Cloudflare Proxy Integration<br/>- WebSocket Connection Proxying"]
+    end
+
+    subgraph BasaratCore ["Basarat Backend Infrastructure (Oracle Cloud Infrastructure)"]
+        BACKEND["FastAPI Async API Server & Gateway<br/>Celery Distributed Workers / Redis 7 / Supabase PostgreSQL 16"]
     end
 
     subgraph ExternalSources ["External Financial Data Sources"]
@@ -32,20 +37,25 @@ flowchart TD
     end
 
     subgraph ExternalAI ["AI & NLP Cloud Providers"]
-        GROQ["Groq Cloud API<br/>Llama 3 70B / Mixtral (Fast LLM Inference)"]
+        GROQ["Groq Cloud API<br/>Llama 3.3 70B Versatile (Fast RAG LLM Inference)"]
         HF["HuggingFace Inference API<br/>FinBERT Financial Sentiment Model"]
     end
 
     subgraph ExternalServices ["Third-Party Cloud Services"]
         FCM["Firebase Cloud Messaging (FCM)<br/>Mobile Push Notifications"]
         SENDGRID["SendGrid API<br/>Transactional Email & OTPs"]
-        CLOUDINARY["Cloudinary CDN<br/>User Avatars & Community Images"]
+        CLOUDINARY["Cloudinary CDN<br/>User Avatars & Community Media"]
         AUTH_PROV["OAuth Providers<br/>Google OAuth 2.0 / Apple ID"]
     end
 
-    USER -->|Interacts with UI| ANDROID
-    ADMIN -->|Moderates Content| ANDROID
-    ANDROID -->|HTTPS REST API & WSS WebSockets| BACKEND
+    USER -->|Accesses Web Platform| WEB
+    USER -->|Uses Mobile App| ANDROID
+    ADMIN -->|Moderates Content| WEB
+    ADMIN -->|Admin Actions| ANDROID
+
+    WEB -->|HTTPS / WSS| CADDY
+    ANDROID -->|HTTPS / WSS| CADDY
+    CADDY -->|Reverse Proxy| BACKEND
 
     BACKEND -->|Market Data Scraping & Quotes| PSX_DATA
     BACKEND -->|RSS & Regulatory News Ingestion| NEWS_SOURCES
@@ -65,15 +75,20 @@ The Container diagram illustrates the runtime deployment topology of Docker cont
 
 ```mermaid
 flowchart TD
-    subgraph Client ["Client Device"]
-        APP["Android Mobile Client (Kotlin / Compose)"]
+    subgraph ClientLayer ["Client Devices & Platforms"]
+        WEB["React 19 Financial Web Terminal<br/>(Tailwind CSS 4 / Vite / Responsive)"]
+        ANDROID["Android Native Mobile Client<br/>(Kotlin / Clean Architecture + MVVM)"]
+    end
+
+    subgraph IngressLayer ["Ingress & Reverse Proxy (Port 80/443)"]
+        CADDY["Caddy 2 Reverse Proxy<br/>- Automatic Let's Encrypt TLS<br/>- Cloudflare Flexible SSL<br/>- WebSocket Stream Multiplexer"]
     end
 
     subgraph AppContainer ["Core API Service Container (FastAPI on Oracle OCI)"]
         UVICORN["Uvicorn ASGI Server<br/>(Port 8000)"]
         FASTAPI["FastAPI Web Framework"]
         MIDDLEWARE["Middleware Stack<br/>• Correlation ID (X-Request-ID)<br/>• TrustedHost Security<br/>• CORS Origin Enforcer<br/>• SlowAPI Rate Limiter<br/>• RFC 7807 Error Handler"]
-        ROUTERS["API v1 Route Handlers<br/>(22 Domain Routers)"]
+        ROUTERS["API v1 Route Handlers<br/>(25 Domain Routers)"]
         DEP_INJ["Dependency Injection & Auth<br/>(get_db, get_current_user, RBAC)"]
         SERVICES["Domain Services Layer<br/>(Market, Portfolio, Risk, Recommendations, etc.)"]
         WS_MGR["WebSocket Manager<br/>(Live Quote Streamer & Topic Broadcaster)"]
@@ -91,16 +106,17 @@ flowchart TD
     end
 
     subgraph DataStorage ["Data & Cache Storage Tier"]
-        POSTGRES[("PostgreSQL 16 Database<br/>SQLAlchemy Async ORM / asyncpg<br/>20+ Domain Tables & Migrations")]
+        POSTGRES[("Supabase PostgreSQL 16 Database<br/>SQLAlchemy Async ORM / asyncpg<br/>44 Domain Tables & Migrations")]
         REDIS[("Redis 7 In-Memory Cache & Broker<br/>Celery Broker, Live Tickers, Locks, Pub/Sub")]
     end
 
     subgraph MigrationService ["One-Shot Migration Container"]
-        ALEMBIC["Alembic Migration Runner<br/>(Runs before API startup on deployment)"]
+        ALEMBIC["Alembic Migration Runner<br/>(Single Head: w3x4y5z6a8)"]
     end
 
-    APP -->|HTTPS REST (Port 8000)| UVICORN
-    APP -->|WSS WebSockets (Port 8000)| UVICORN
+    WEB -->|HTTPS / WSS| CADDY
+    ANDROID -->|HTTPS / WSS| CADDY
+    CADDY -->|Internal HTTP :8000| UVICORN
     UVICORN --> FASTAPI
     FASTAPI --> MIDDLEWARE
     MIDDLEWARE --> ROUTERS
