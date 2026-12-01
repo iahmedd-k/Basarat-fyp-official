@@ -20,8 +20,9 @@ def test_search_symbols_resolves_known_company_name_alias(monkeypatch):
 def test_company_name_falls_back_to_known_alias_when_psx_returns_ticker(monkeypatch):
     monkeypatch.setattr("app.services.stock_service.cache_get_sync", lambda key: None)
     monkeypatch.setattr("app.services.stock_service.cache_set_sync", lambda *args: None)
+    from types import SimpleNamespace
     monkeypatch.setattr(
-        "app.services.stock_service.pypsx_toolkit.Ticker",
-        lambda symbol: type("Ticker", (), {"info": {"name": "HBL"}})(),
+        "app.services.stock_service.pypsx_toolkit",
+        SimpleNamespace(Ticker=lambda symbol: type("Ticker", (), {"info": {"name": "HBL"}})()),
     )
     assert StockService._company_name("HBL") == "Habib Bank Limited"

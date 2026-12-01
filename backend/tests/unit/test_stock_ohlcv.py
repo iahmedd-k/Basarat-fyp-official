@@ -20,10 +20,11 @@ def test_stale_ohlcv_file_is_served_without_request_time_scraping(monkeypatch):
     service = StockService()
     service._get_ohlcv_from_file = lambda *_: old_frame.copy()
 
+    from types import SimpleNamespace
     monkeypatch.setattr(
-        stock_module.pypsx_toolkit,
-        "get_historical",
-        lambda *_args, **_kwargs: pytest.fail("API history reads must not scrape"),
+        stock_module,
+        "pypsx_toolkit",
+        SimpleNamespace(get_historical=lambda *_args, **_kwargs: pytest.fail("API history reads must not scrape")),
     )
     monkeypatch.setattr(stock_module, "cache_get_sync", lambda _key: None)
     monkeypatch.setattr(stock_module, "cache_set_sync", lambda *_args: None)
@@ -124,10 +125,11 @@ def test_technical_indicators_use_full_local_history_without_scraping(tmp_path, 
     monkeypatch.setattr(stock_module, "OHLCV_DATA_DIR", tmp_path)
     monkeypatch.setattr(stock_module, "cache_get_sync", lambda _key: None)
     monkeypatch.setattr(stock_module, "cache_set_sync", lambda *_args: None)
+    from types import SimpleNamespace
     monkeypatch.setattr(
-        stock_module.pypsx_toolkit,
-        "get_historical",
-        lambda *_args, **_kwargs: pytest.fail("Technical indicators must not scrape history"),
+        stock_module,
+        "pypsx_toolkit",
+        SimpleNamespace(get_historical=lambda *_args, **_kwargs: pytest.fail("Technical indicators must not scrape history")),
     )
 
     result = StockService().technical_indicators(
@@ -240,10 +242,11 @@ def test_macd_description_only_reports_actual_crossovers(
     monkeypatch.setattr(service, "_get_ohlcv_from_file", lambda *_args, **_kwargs: frame)
     monkeypatch.setattr(stock_module, "cache_get_sync", lambda _key: None)
     monkeypatch.setattr(stock_module, "cache_set_sync", lambda *_args: None)
+    from types import SimpleNamespace
     monkeypatch.setattr(
-        stock_module.pypsx_toolkit,
-        "macd",
-        lambda *_args, **_kwargs: (macd, signal, macd - signal),
+        stock_module,
+        "pypsx_toolkit",
+        SimpleNamespace(macd=lambda *_args, **_kwargs: (macd, signal, macd - signal)),
     )
 
     result = service.technical_indicators("TESTMACD", indicators="MACD")
