@@ -868,10 +868,13 @@ class StockService:
                 latest_df_date = df.index[-1].date()
                 today = date.today()
                 if latest_df_date < today:
-                    open_p = float(quote.get("open") or quote.get("ldcp") or cur_p)
-                    high_p = float(quote.get("high") or max(open_p, cur_p))
-                    low_p = float(quote.get("low") or min(open_p, cur_p))
-                    vol_p = int(quote.get("volume") or 250000)
+                    open_p = self._num(quote.get("open"))
+                    high_p = self._num(quote.get("high"))
+                    low_p = self._num(quote.get("low"))
+                    open_p = open_p if open_p is not None and open_p > 0 else None
+                    high_p = high_p if high_p is not None and high_p > 0 else None
+                    low_p = low_p if low_p is not None and low_p > 0 else None
+                    vol_p = self._safe_int(quote.get("volume"))
                     new_row = pd.DataFrame(
                         [{
                             "OPEN": open_p,

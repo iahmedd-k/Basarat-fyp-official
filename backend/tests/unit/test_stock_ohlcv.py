@@ -249,3 +249,29 @@ def test_macd_description_only_reports_actual_crossovers(
     result = service.technical_indicators("TESTMACD", indicators="MACD")
 
     assert expected_description in result["summary"]["macd"]["description"]
+
+
+def test_price_history_live_blend_does_not_fabricate_flat_ohlc(monkeypatch):
+    service = StockService()
+    yesterday = date.today() - timedelta(days=1)
+    frame = pd.DataFrame(
+        {"OPEN": [100.0], "HIGH": [105.0], "LOW": [99.0], "CLOSE": [102.0], "VOLUME": [1000]},
+        index=pd.to_datetime([yesterday]),
+    )
+    monkeypatch.setattr(service, "_get_ohlcv", lambda *_args, **_kwargs: frame.copy())
+    monkeypatch.setattr(
+        service,
+        "get_quote",
+        lambda _sym: {"symbol": "SYS", "current": 104.0, "ldcp": 102.0, "open": None, "high": None, "low": None, "volume": 2000},
+    )
+    monkeypatch.setattr(stock_module, "cache_get_sync", lambda _key: None)
+    monkeypatch.setattr(stock_module, "cache_set_sync", lambda *_args: None)
+
+    history = service.get_price_history("SYS", "1M")
+
+    today_bar = history["bars"][-1]
+    assert today_bar["date"] == date.today().isoformat()
+    assert today_bar["close"] == 104.0
+    assert today_bar["open"] is None
+    assert today_bar["high"] is None
+    assert today_bar["low"] is None

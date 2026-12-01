@@ -533,3 +533,50 @@ def test_after_close_runner_refreshes_full_universe_and_rebuilds_all_symbols(
     assert result["ok"] == len(symbols)
     assert len(combined["symbol"].unique()) == len(symbols)
     assert set(combined.loc[combined["date"].dt.date == session_date, "close"]) == {12.0}
+
+
+def test_after_close_runner_stores_null_instead_of_fabricating_missing_ohlc_and_preserves_ranged_bars(
+    tmp_path, monkeypatch
+):
+    session_date = date(2026, 12, 1)
+    # Existing bar for SYM1 already has a real intraday range; SYM2 has no file yet
+    pd.DataFrame(
+        {
+            "date": pd.to_datetime([session_date]),
+            "open": [110.0],
+            "high": [115.0],
+            "low": [109.0],
+            "close": [112.0],
+            "volume": [5000],
+        }
+    ).to_parquet(tmp_path / "SYM1.parquet", index=False)
+
+    redis_quotes = [
+        {"symbol": "SYM1", "open": None, "high": None, "low": None, "current": 112.0, "volume": 5000},
+        {"symbol": "SYM2", "open": None, "high": None, "low": None, "current": 50.0, "volume": 1000},
+    ]
+
+    monkeypatch.setattr(after_close, "get_refresh_symbols", lambda _out_dir: ["SYM1", "SYM2"])
+    monkeypatch.setattr(after_close, "_materialize_database_history", lambda *_args: 0)
+    monkeypatch.setattr(after_close, "cache_get_sync", lambda key: redis_quotes if "market:quotes" in key else None)
+    monkeypatch.setattr(after_close, "_save_fetch_log", lambda *_args: None)
+    monkeypatch.setattr(after_close, "_sync_prices_to_database", lambda *_args: 0)
+    monkeypatch.setattr(after_close, "_enrich_missing_ohlc", lambda *_args, **_kwargs: None)
+
+    after_close.run_after_close_scrape(
+        output_dir=tmp_path,
+        batch_size=10,
+        pause_seconds=0,
+        end_date=session_date,
+    )
+
+    sym1 = pd.read_parquet(tmp_path / "SYM1.parquet")
+    assert float(sym1.iloc[-1]["open"]) == 110.0
+    assert float(sym1.iloc[-1]["high"]) == 115.0
+    assert float(sym1.iloc[-1]["low"]) == 109.0
+
+    sym2 = pd.read_parquet(tmp_path / "SYM2.parquet")
+    assert float(sym2.iloc[-1]["close"]) == 50.0
+    assert pd.isna(sym2.iloc[-1]["open"])
+    assert pd.isna(sym2.iloc[-1]["high"])
+    assert pd.isna(sym2.iloc[-1]["low"])
