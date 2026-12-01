@@ -131,7 +131,7 @@ def _materialize_database_history(output_dir: Path, symbols: list[str]) -> int:
 
 
 def _sync_prices_to_database(session_date, results: list[dict], quote_map: dict[str, dict]) -> int:
-    """Synchronize fresh daily OHLCV rows from Redis into PostgreSQL stock_prices table."""
+    """Synchronize fresh daily OHLCV rows into PostgreSQL stock_prices table."""
     try:
         import uuid
         from decimal import Decimal
@@ -162,11 +162,16 @@ def _sync_prices_to_database(session_date, results: list[dict], quote_map: dict[
                     continue
                 quote = quote_map.get(sym) or {}
                 close_price = res.get("close")
-                if close_price is None or close_price <= 0:
+                open_price = res.get("open")
+                high_price = res.get("high")
+                low_price = res.get("low")
+                if (
+                    close_price is None or close_price <= 0
+                    or open_price is None or open_price <= 0
+                    or high_price is None or high_price <= 0
+                    or low_price is None or low_price <= 0
+                ):
                     continue
-                open_price = quote.get("open") or close_price
-                high_price = quote.get("high") or max(open_price, close_price)
-                low_price = quote.get("low") or min(open_price, close_price)
                 volume = int(quote.get("volume") or res.get("volume") or 0)
 
                 to_insert.append({
@@ -196,6 +201,50 @@ def _sync_prices_to_database(session_date, results: list[dict], quote_map: dict[
     except Exception as exc:
         log.warning("Database synchronization during after-close scrape skipped or failed: %s", exc)
         return 0
+
+
+def _positive_float(value) -> float | None:
+    if value is None:
+        return None
+    try:
+        num = float(value)
+        return num if pd.notna(num) and num > 0 else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _has_real_ohlc_range(row_like) -> bool:
+    o = _positive_float(row_like.get("open"))
+    h = _positive_float(row_like.get("high"))
+    l = _positive_float(row_like.get("low"))
+    if o is None or h is None or l is None:
+        return False
+    return o != h or h != l
+
+
+def _enrich_missing_ohlc(symbol: str, session_date, session=None) -> dict | None:
+    """Resolve real open/high/low from Yahoo Finance (.KA) or PSX company page."""
+    from app.data.scraper.ohlcv import fetch_psx_company_ohlcv, fetch_yahoo_ohlcv
+
+    yf_df = fetch_yahoo_ohlcv(symbol, range_str="5d", session=session)
+    if not yf_df.empty:
+        matched = yf_df[yf_df["date"].dt.date == session_date]
+        if not matched.empty:
+            row = matched.iloc[-1]
+            o = _positive_float(row.get("open"))
+            h = _positive_float(row.get("high"))
+            l = _positive_float(row.get("low"))
+            if o is not None and h is not None and l is not None:
+                return {
+                    "open": o,
+                    "high": h,
+                    "low": l,
+                    "volume": int(row.get("volume") or 0),
+                }
+
+    if session_date == datetime.now(_PKT).date():
+        return fetch_psx_company_ohlcv(symbol, session=session)
+    return None
 
 
 def run_after_close_scrape(
@@ -242,6 +291,8 @@ def run_after_close_scrape(
 
     results = []
     target_date = pd.Timestamp(end)
+    import requests
+    http_session = requests.Session()
 
     for symbol in symbols:
         quote = quote_map.get(symbol)
@@ -258,17 +309,29 @@ def run_after_close_scrape(
                 results.append({"symbol": symbol, "status": "no_data", "reason": "no_quote_and_no_file"})
             continue
 
-        open_price = quote.get("open") if (quote.get("open") is not None and quote.get("open") > 0) else close_price
-        high_price = quote.get("high") if (quote.get("high") is not None and quote.get("high") > 0) else max(open_price, close_price)
-        low_price = quote.get("low") if (quote.get("low") is not None and quote.get("low") > 0) else min(open_price, close_price)
-        volume = int(quote.get("volume") or 0)
+        open_price = _positive_float(quote.get("open")) if quote else None
+        high_price = _positive_float(quote.get("high")) if quote else None
+        low_price = _positive_float(quote.get("low")) if quote else None
+        volume = int(quote.get("volume") or 0) if quote else 0
+
+        # If cached quote came from screener fallback (missing or flat OHLC), enrich from real OHLC source
+        if open_price is None or high_price is None or low_price is None or (
+            open_price == high_price == low_price == float(close_price)
+        ):
+            enriched = _enrich_missing_ohlc(symbol, end, session=http_session)
+            if enriched:
+                open_price = _positive_float(enriched.get("open")) or open_price
+                high_price = _positive_float(enriched.get("high")) or high_price
+                low_price = _positive_float(enriched.get("low")) or low_price
+                if volume <= 0 and enriched.get("volume"):
+                    volume = int(enriched["volume"])
 
         new_row = pd.DataFrame(
             [{
                 "date": target_date,
-                "open": float(open_price),
-                "high": float(high_price),
-                "low": float(low_price),
+                "open": float(open_price) if open_price is not None else float("nan"),
+                "high": float(high_price) if high_price is not None else float("nan"),
+                "low": float(low_price) if low_price is not None else float("nan"),
                 "close": float(close_price),
                 "volume": volume,
             }]
@@ -280,9 +343,15 @@ def run_after_close_scrape(
                 existing_df = pd.read_parquet(existing_path)
                 if not existing_df.empty and "date" in existing_df.columns:
                     existing_df["date"] = pd.to_datetime(existing_df["date"])
-                    combined_df = pd.concat([existing_df, new_row], ignore_index=True)
-                    combined_df = combined_df.drop_duplicates(subset=["date"], keep="last")
-                    combined_df = combined_df.sort_values("date").reset_index(drop=True)
+                    same_date = existing_df[existing_df["date"] == target_date]
+                    incoming_has_range = _has_real_ohlc_range(new_row.iloc[0])
+                    if not same_date.empty and _has_real_ohlc_range(same_date.iloc[-1]) and not incoming_has_range:
+                        # Preserve existing ranged bar rather than overwriting with a rangeless/flat bar
+                        combined_df = existing_df.sort_values("date").reset_index(drop=True)
+                    else:
+                        combined_df = pd.concat([existing_df, new_row], ignore_index=True)
+                        combined_df = combined_df.drop_duplicates(subset=["date"], keep="last")
+                        combined_df = combined_df.sort_values("date").reset_index(drop=True)
                 else:
                     combined_df = new_row
             except Exception as exc:
@@ -295,6 +364,9 @@ def run_after_close_scrape(
         results.append({
             "symbol": symbol,
             "status": "ok",
+            "open": open_price,
+            "high": high_price,
+            "low": low_price,
             "close": float(close_price),
             "volume": volume,
             "rows": len(combined_df),

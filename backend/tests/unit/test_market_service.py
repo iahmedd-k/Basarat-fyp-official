@@ -103,3 +103,29 @@ async def test_top_movers_exclude_quote_only_symbols_without_history(monkeypatch
 
     assert [row["symbol"] for row in gainers] == ["GCWL", "WASL"]
     assert [row["symbol"] for row in losers] == ["WASL", "GCWL"]
+
+
+def test_screener_fallback_does_not_fabricate_ohlc_from_current_price(monkeypatch):
+    import pandas as pd
+    import app.services.market_service as ms
+
+    html = """
+    <html><body><table>
+      <tr><th>Symbol</th><th>Price</th><th>Change (%)</th><th>Sector</th><th>30D Volume Avg.</th></tr>
+      <tr><td>SYS</td><td>112.13</td><td>0.34%</td><td>Technology</td><td>1,215,838</td></tr>
+    </table></body></html>
+    """
+    monkeypatch.setattr(ms, "pypsx_toolkit", None)
+    monkeypatch.setattr(
+        ms.httpx,
+        "get",
+        lambda *_args, **_kwargs: type("Resp", (), {"status_code": 200, "text": html})(),
+    )
+
+    frame = MarketService._fetch_market_watch_frame()
+
+    assert frame is not None
+    assert float(frame.loc["SYS", "CURRENT"]) == 112.13
+    assert pd.isna(frame.loc["SYS", "OPEN"])
+    assert pd.isna(frame.loc["SYS", "HIGH"])
+    assert pd.isna(frame.loc["SYS", "LOW"])

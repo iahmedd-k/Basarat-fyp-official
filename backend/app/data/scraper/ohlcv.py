@@ -205,9 +205,117 @@ def fetch_ohlcv(
     settings = get_settings()
     interval = max(2.0, float(getattr(settings, "PSX_MIN_REQUEST_INTERVAL_SECONDS", 2)))
     df = _fetch_symbol_direct(symbol, start, end, request_interval_seconds=interval)
-    if df.empty:
-        log.warning("No data returned for %s", symbol)
+    if not df.empty:
+        log.info("  %s: %d rows (%s to %s) [direct]", symbol, len(df), df["date"].min(), df["date"].max())
+        return df
+
+    # Yahoo Finance (.KA) fallback when PSX historical endpoint is unavailable
+    yf_df = fetch_yahoo_ohlcv(symbol, range_str="5y")
+    if not yf_df.empty:
+        mask = (yf_df["date"].dt.date >= start) & (yf_df["date"].dt.date <= end)
+        yf_df = yf_df.loc[mask].reset_index(drop=True)
+        if not yf_df.empty:
+            log.info("  %s: %d rows (%s to %s) [yahoo]", symbol, len(yf_df), yf_df["date"].min(), yf_df["date"].max())
+            return yf_df
+
+    log.warning("No data returned for %s", symbol)
+    return pd.DataFrame(columns=["date", "open", "high", "low", "close", "volume"])
+
+
+def fetch_yahoo_ohlcv(
+    symbol: str,
+    range_str: str = "3mo",
+    session: requests.Session | None = None,
+) -> pd.DataFrame:
+    """Fetch daily OHLCV bars for a PSX ticker from Yahoo Finance (.KA suffix)."""
+    clean = str(symbol or "").strip().upper()
+    if not clean:
+        return pd.DataFrame(columns=["date", "open", "high", "low", "close", "volume"])
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{clean}.KA?range={range_str}&interval=1d"
+    client = session or requests
+    try:
+        resp = client.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=12)
+        if resp.status_code != 200:
+            return pd.DataFrame(columns=["date", "open", "high", "low", "close", "volume"])
+        payload = resp.json()
+        results = (payload.get("chart") or {}).get("result") or []
+        if not results:
+            return pd.DataFrame(columns=["date", "open", "high", "low", "close", "volume"])
+        item = results[0]
+        timestamps = item.get("timestamp") or []
+        quotes = ((item.get("indicators") or {}).get("quote") or [{}])[0]
+        opens = quotes.get("open") or []
+        highs = quotes.get("high") or []
+        lows = quotes.get("low") or []
+        closes = quotes.get("close") or []
+        volumes = quotes.get("volume") or []
+
+        rows = []
+        for idx, ts in enumerate(timestamps):
+            c_val = closes[idx] if idx < len(closes) else None
+            o_val = opens[idx] if idx < len(opens) else None
+            h_val = highs[idx] if idx < len(highs) else None
+            l_val = lows[idx] if idx < len(lows) else None
+            v_val = volumes[idx] if idx < len(volumes) else None
+            if c_val is None or float(c_val) <= 0:
+                continue
+            bar_date = pd.Timestamp.fromtimestamp(int(ts), tz="Asia/Karachi").tz_localize(None).normalize()
+            rows.append(
+                {
+                    "date": bar_date,
+                    "open": round(float(o_val), 4) if o_val is not None and float(o_val) > 0 else np.nan,
+                    "high": round(float(h_val), 4) if h_val is not None and float(h_val) > 0 else np.nan,
+                    "low": round(float(l_val), 4) if l_val is not None and float(l_val) > 0 else np.nan,
+                    "close": round(float(c_val), 4),
+                    "volume": int(v_val or 0),
+                }
+            )
+        if not rows:
+            return pd.DataFrame(columns=["date", "open", "high", "low", "close", "volume"])
+        df = pd.DataFrame(rows)
+        df = df.drop_duplicates(subset=["date"], keep="last").sort_values("date").reset_index(drop=True)
+        return df
+    except Exception as exc:
+        log.debug("Yahoo OHLCV fetch failed for %s: %s", clean, exc)
         return pd.DataFrame(columns=["date", "open", "high", "low", "close", "volume"])
 
-    log.info("  %s: %d rows (%s to %s) [direct]", symbol, len(df), df["date"].min(), df["date"].max())
-    return df
+
+def fetch_psx_company_ohlcv(
+    symbol: str,
+    session: requests.Session | None = None,
+) -> dict | None:
+    """Fetch current-session Open/High/Low/Volume from the PSX company page."""
+    clean = str(symbol or "").strip().upper()
+    if not clean:
+        return None
+    url = f"https://dps.psx.com.pk/company/{clean}"
+    client = session or requests
+    try:
+        resp = client.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=12)
+        if resp.status_code != 200:
+            return None
+        soup = BeautifulSoup(resp.text, "html.parser")
+        parsed: dict[str, float] = {}
+        for item in soup.select(".stats_item"):
+            label_el = item.select_one(".stats_label")
+            value_el = item.select_one(".stats_value")
+            if not label_el or not value_el:
+                continue
+            label = label_el.get_text(strip=True).lower()
+            raw_val = value_el.get_text(strip=True).replace(",", "")
+            if label in {"open", "high", "low", "volume"}:
+                try:
+                    parsed[label] = float(raw_val)
+                except ValueError:
+                    continue
+        if not parsed:
+            return None
+        return {
+            "open": parsed.get("open") if parsed.get("open", 0) > 0 else None,
+            "high": parsed.get("high") if parsed.get("high", 0) > 0 else None,
+            "low": parsed.get("low") if parsed.get("low", 0) > 0 else None,
+            "volume": int(parsed["volume"]) if parsed.get("volume") is not None else None,
+        }
+    except Exception as exc:
+        log.debug("PSX company page OHLCV fetch failed for %s: %s", clean, exc)
+        return None
