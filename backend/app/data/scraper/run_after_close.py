@@ -223,8 +223,8 @@ def _has_real_ohlc_range(row_like) -> bool:
 
 
 def _enrich_missing_ohlc(symbol: str, session_date, session=None) -> dict | None:
-    """Resolve real open/high/low from Yahoo Finance (.KA) or PSX company page."""
-    from app.data.scraper.ohlcv import fetch_psx_company_ohlcv, fetch_yahoo_ohlcv
+    """Resolve real open/high/low from Yahoo Finance (.KA) without bursting PSX."""
+    from app.data.scraper.ohlcv import fetch_yahoo_ohlcv
 
     yf_df = fetch_yahoo_ohlcv(symbol, range_str="5d", session=session)
     if not yf_df.empty:
@@ -242,8 +242,6 @@ def _enrich_missing_ohlc(symbol: str, session_date, session=None) -> dict | None
                     "volume": int(row.get("volume") or 0),
                 }
 
-    if session_date == datetime.now(_PKT).date():
-        return fetch_psx_company_ohlcv(symbol, session=session)
     return None
 
 
