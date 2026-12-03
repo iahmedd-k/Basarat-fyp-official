@@ -247,6 +247,50 @@ def _enrich_missing_ohlc(symbol: str, session_date, session=None) -> dict | None
     return None
 
 
+def _backfill_recent_from_yahoo(
+    symbol: str,
+    combined_df: pd.DataFrame,
+    end_date,
+    session=None,
+) -> pd.DataFrame:
+    """Catch up any recent rangeless/missing bars (last 7 days) from Yahoo Finance (.KA)."""
+    if combined_df.empty or "date" not in combined_df.columns:
+        return combined_df
+    cutoff = end_date - timedelta(days=7)
+    recent_mask = combined_df["date"].dt.date >= cutoff
+    needs_catchup = any(
+        not _has_real_ohlc_range(row)
+        for _, row in combined_df.loc[recent_mask].iterrows()
+    )
+    if not needs_catchup:
+        return combined_df
+
+    from app.data.scraper.ohlcv import fetch_yahoo_ohlcv
+
+    yf_df = fetch_yahoo_ohlcv(symbol, range_str="5d", session=session)
+    if yf_df.empty:
+        return combined_df
+
+    yf_df = yf_df[yf_df["date"].dt.date <= end_date]
+    if yf_df.empty:
+        return combined_df
+
+    yf_by_date = {r["date"].date(): r for _, r in yf_df.iterrows()}
+    for idx, row in combined_df.iterrows():
+        d = row["date"].date()
+        if d >= cutoff and d in yf_by_date and not _has_real_ohlc_range(row):
+            yr = yf_by_date[d]
+            if _has_real_ohlc_range(yr):
+                combined_df.at[idx, "open"] = float(yr["open"])
+                combined_df.at[idx, "high"] = float(yr["high"])
+                combined_df.at[idx, "low"] = float(yr["low"])
+                if pd.notna(yr["close"]) and float(yr["close"]) > 0:
+                    combined_df.at[idx, "close"] = float(yr["close"])
+                if int(yr["volume"] or 0) > 0:
+                    combined_df.at[idx, "volume"] = int(yr["volume"])
+    return combined_df
+
+
 def run_after_close_scrape(
     output_dir: Path | None = None,
     *,
@@ -360,6 +404,7 @@ def run_after_close_scrape(
         else:
             combined_df = new_row
 
+        combined_df = _backfill_recent_from_yahoo(symbol, combined_df, end, session=http_session)
         write_symbol_parquet(combined_df, symbol, out_dir)
         results.append({
             "symbol": symbol,

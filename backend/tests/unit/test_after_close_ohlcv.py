@@ -562,6 +562,7 @@ def test_after_close_runner_stores_null_instead_of_fabricating_missing_ohlc_and_
     monkeypatch.setattr(after_close, "_save_fetch_log", lambda *_args: None)
     monkeypatch.setattr(after_close, "_sync_prices_to_database", lambda *_args: 0)
     monkeypatch.setattr(after_close, "_enrich_missing_ohlc", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(after_close, "_backfill_recent_from_yahoo", lambda _sym, df, *_args, **_kwargs: df)
 
     after_close.run_after_close_scrape(
         output_dir=tmp_path,
@@ -580,3 +581,45 @@ def test_after_close_runner_stores_null_instead_of_fabricating_missing_ohlc_and_
     assert pd.isna(sym2.iloc[-1]["open"])
     assert pd.isna(sym2.iloc[-1]["high"])
     assert pd.isna(sym2.iloc[-1]["low"])
+
+
+def test_after_close_runner_catches_up_recent_rangeless_bars_from_yahoo(tmp_path, monkeypatch):
+    d1 = date(2026, 12, 1)
+    d2 = date(2026, 12, 3)
+    pd.DataFrame(
+        {
+            "date": pd.to_datetime([d1]),
+            "open": [float("nan")],
+            "high": [float("nan")],
+            "low": [float("nan")],
+            "close": [112.18],
+            "volume": [696863],
+        }
+    ).to_parquet(tmp_path / "SYS.parquet", index=False)
+
+    yf_df = pd.DataFrame(
+        {
+            "date": pd.to_datetime([d1]),
+            "open": [111.9],
+            "high": [112.75],
+            "low": [111.9],
+            "close": [112.18],
+            "volume": [696863],
+        }
+    )
+
+    monkeypatch.setattr(after_close, "get_refresh_symbols", lambda _out_dir: ["SYS"])
+    monkeypatch.setattr(after_close, "_materialize_database_history", lambda *_args: 0)
+    monkeypatch.setattr(after_close, "cache_get_sync", lambda key: [{"symbol": "SYS", "current": 112.18, "volume": 696863}] if "market:quotes" in key else None)
+    monkeypatch.setattr(after_close, "_save_fetch_log", lambda *_args: None)
+    monkeypatch.setattr(after_close, "_sync_prices_to_database", lambda *_args: 0)
+    monkeypatch.setattr(after_close, "_enrich_missing_ohlc", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr("app.data.scraper.ohlcv.fetch_yahoo_ohlcv", lambda *_args, **_kwargs: yf_df)
+
+    after_close.run_after_close_scrape(output_dir=tmp_path, batch_size=10, pause_seconds=0, end_date=d2)
+
+    sys_df = pd.read_parquet(tmp_path / "SYS.parquet")
+    row_d1 = sys_df[sys_df["date"].dt.date == d1].iloc[0]
+    assert float(row_d1["open"]) == 111.9
+    assert float(row_d1["high"]) == 112.75
+    assert float(row_d1["low"]) == 111.9
