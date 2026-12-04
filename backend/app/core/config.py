@@ -145,6 +145,7 @@ class Settings(BaseSettings):
     MARKET_LIVE_PUBSUB_CHANNEL: str = "market:quotes:live"
     MARKET_CIRCUIT_BREAKER_SECONDS: int = 900  # pause scrapes after PSX 403/429
     MARKET_REST_POLL_SECONDS: int = 15  # Android/web REST fallback interval (cache-only)
+    MARKET_INGEST_TOKEN: str = ""  # Shared token for external quote-snapshot ingestion
     # Daily fundamentals refresh. The worker is deliberately single-threaded
     # and paced because one symbol can require several upstream requests.
     FUNDAMENTALS_REFRESH_ENABLED: bool = True

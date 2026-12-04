@@ -56,6 +56,7 @@ from app.api.v1.community import (
     media_router as community_media_router,
 )
 from app.api.v1.admin import community_router as admin_community_router
+from app.api.v1.admin import market_ingest_router as admin_market_ingest_router
 from app.api.v1.assistant import chat_router as assistant_chat_router
 
 settings = get_settings()
@@ -310,6 +311,7 @@ app.include_router(subscription.router, prefix=settings.API_V1_PREFIX, tags=["Su
 
 # Admin Community
 app.include_router(admin_community_router, prefix=settings.API_V1_PREFIX, tags=["Admin Community"])
+app.include_router(admin_market_ingest_router, prefix=settings.API_V1_PREFIX, tags=["Admin Market"])
 
 # Health & System Probes (Single Health tag in Swagger)
 app.include_router(health_router, prefix=settings.API_V1_PREFIX, tags=["Health"])
