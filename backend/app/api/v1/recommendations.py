@@ -279,6 +279,12 @@ def _risk_payload(rec: dict) -> dict:
     tp_val = float(tp) if tp is not None else None
     sl_val = float(sl) if sl is not None else None
 
+    if not rec.get("signal_suppressed", False) and isinstance(exp_range, dict):
+        if tp_val is None and exp_range.get("high") is not None:
+            tp_val = float(exp_range["high"])
+        if sl_val is None and exp_range.get("low") is not None:
+            sl_val = float(exp_range["low"])
+
     if not exp_range:
         if tp_val is not None and sl_val is not None:
             exp_range = {"low": min(sl_val, tp_val), "high": max(sl_val, tp_val), "method": "atr_band"}
