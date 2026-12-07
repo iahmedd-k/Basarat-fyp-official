@@ -1,4 +1,7 @@
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
+
+import pytest
 
 from app.services.market_service import MarketService
 
@@ -129,3 +132,53 @@ def test_screener_fallback_does_not_fabricate_ohlc_from_current_price(monkeypatc
     assert pd.isna(frame.loc["SYS", "OPEN"])
     assert pd.isna(frame.loc["SYS", "HIGH"])
     assert pd.isna(frame.loc["SYS", "LOW"])
+
+
+def test_market_watch_stops_same_host_fallbacks_after_rate_limit(monkeypatch):
+    import app.services.market_service as market_module
+
+    def denied(*_args, **_kwargs):
+        exc = RuntimeError("HTTP 429")
+        exc.response = SimpleNamespace(status_code=429)
+        raise exc
+
+    class FakeToolkit:
+        market_watch = staticmethod(denied)
+
+        @staticmethod
+        def index_constituents(*_args, **_kwargs):
+            pytest.fail("Do not retry PSX through another client after HTTP 429")
+
+    monkeypatch.setattr(market_module, "pypsx_toolkit", FakeToolkit)
+    monkeypatch.setattr(
+        market_module.httpx,
+        "get",
+        lambda *_args, **_kwargs: pytest.fail("Do not retry PSX through the screener after HTTP 429"),
+    )
+
+    with pytest.raises(market_module.PSXAccessDeniedError, match="HTTP 429"):
+        MarketService._fetch_market_watch_frame()
+
+
+def test_market_watch_stops_same_host_fallbacks_after_transport_failure(monkeypatch):
+    import app.services.market_service as market_module
+
+    def unavailable(*_args, **_kwargs):
+        raise ConnectionError("remote end closed connection")
+
+    class FakeToolkit:
+        market_watch = staticmethod(unavailable)
+
+        @staticmethod
+        def index_constituents(*_args, **_kwargs):
+            pytest.fail("Do not retry PSX through another client after a transport failure")
+
+    monkeypatch.setattr(market_module, "pypsx_toolkit", FakeToolkit)
+    monkeypatch.setattr(
+        market_module.httpx,
+        "get",
+        lambda *_args, **_kwargs: pytest.fail("Do not retry PSX through the screener after a transport failure"),
+    )
+
+    with pytest.raises(market_module.PSXSourceUnavailableError, match="source unavailable"):
+        MarketService._fetch_market_watch_frame()

@@ -30,7 +30,12 @@ from pathlib import Path
 
 import pandas as pd
 
-from app.data.scraper.ohlcv import fetch_ohlcv, psx_access_denied, reset_psx_access_denied
+from app.data.scraper.ohlcv import (
+    fetch_ohlcv,
+    psx_access_denied,
+    psx_requests_paused,
+    reset_psx_access_denied,
+)
 from app.data.scraper.quality import check_data_quality
 from app.data.scraper.symbol_universe import (
     fetch_symbol_universe,
@@ -262,10 +267,8 @@ def _run_scrape(
 
     log.info("=== Starting OHLCV fetch for %d symbols ===", total)
     for i, symbol in enumerate(symbols, 1):
-        if psx_access_denied():
-            log.error("Stopping OHLCV run after PSX HTTP 403/429; preserving existing history")
-            results.extend({"symbol": pending, "status": "skipped", "reason": "source_rate_limited"} for pending in symbols[i - 1:])
-            break
+        if psx_requests_paused():
+            log.info("PSX requests are paused; trying the alternate history source for %s", symbol)
         log.info("[%d/%d] %s", i, total, symbol)
         result = _scrape_symbol(
             symbol=symbol,
@@ -300,7 +303,6 @@ def _run_scrape(
         ok_count + skip_count == total
         and err_count == 0
         and no_data_count == 0
-        and not any(r.get("reason") == "source_rate_limited" for r in results)
     )
     if publishable:
         for staged_path in run_dir.glob("*.parquet"):
@@ -320,7 +322,8 @@ def _run_scrape(
         "skipped": skip_count,
         "errors": err_count,
         "no_data": no_data_count,
-        "rate_limited": any(r.get("reason") == "source_rate_limited" for r in results),
+        "rate_limited": psx_access_denied()
+        or any(r.get("reason") == "source_rate_limited" for r in results),
         "results": results,
     }
 

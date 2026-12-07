@@ -46,21 +46,17 @@ def test_ohlcv_history_tolerates_missing_optional_columns(monkeypatch):
 
     history = service.get_price_history(symbol, "1W")
 
-    assert len(history["bars"]) == 1
-    assert history["bars"][0] == {
-        "date": date_index[0].date().isoformat(),
-        "open": None,
-        "high": None,
-        "low": None,
-        "close": 12.0,
-        "volume": 0,
-    }
+    assert history["bars"] == []
+    assert history["is_stale"] is True
 
 
 def test_price_history_uses_new_cache_version_after_history_source_fix(monkeypatch):
     service = StockService()
     dates = pd.to_datetime([date.today() - timedelta(days=1)])
-    frame = pd.DataFrame({"CLOSE": [12.0]}, index=dates)
+    frame = pd.DataFrame(
+        {"OPEN": [11.0], "HIGH": [13.0], "LOW": [10.0], "CLOSE": [12.0]},
+        index=dates,
+    )
     cache_keys = []
     monkeypatch.setattr(service, "_get_ohlcv", lambda *_args: frame)
     monkeypatch.setattr(
@@ -73,7 +69,7 @@ def test_price_history_uses_new_cache_version_after_history_source_fix(monkeypat
     result = service.get_price_history("TESTCACHE", "1W")
 
     assert result["bars"]
-    assert "stock:history:v4:TESTCACHE:1W" in cache_keys
+    assert "stock:history:v5:TESTCACHE:1W" in cache_keys
 
 
 def test_price_history_falls_back_to_latest_available_bars_for_older_data(monkeypatch):
@@ -267,14 +263,35 @@ def test_price_history_live_blend_does_not_fabricate_flat_ohlc(monkeypatch):
         "get_quote",
         lambda _sym: {"symbol": "SYS", "current": 104.0, "ldcp": 102.0, "open": None, "high": None, "low": None, "volume": 2000},
     )
+    monkeypatch.setattr(service._market, "quote_freshness", lambda: {"is_stale": False})
     monkeypatch.setattr(stock_module, "cache_get_sync", lambda _key: None)
     monkeypatch.setattr(stock_module, "cache_set_sync", lambda *_args: None)
 
     history = service.get_price_history("SYS", "1M")
 
     today_bar = history["bars"][-1]
-    assert today_bar["date"] == date.today().isoformat()
-    assert today_bar["close"] == 104.0
-    assert today_bar["open"] is None
-    assert today_bar["high"] is None
-    assert today_bar["low"] is None
+    assert today_bar["date"] == yesterday.isoformat()
+
+
+def test_price_history_does_not_append_stale_cached_quote(monkeypatch):
+    service = StockService()
+    yesterday = date.today() - timedelta(days=1)
+    frame = pd.DataFrame(
+        {"OPEN": [100.0], "HIGH": [105.0], "LOW": [99.0], "CLOSE": [102.0], "VOLUME": [1000]},
+        index=pd.to_datetime([yesterday]),
+    )
+    monkeypatch.setattr(service, "_get_ohlcv", lambda *_args: frame.copy())
+    monkeypatch.setattr(
+        service,
+        "get_quote",
+        lambda _sym: pytest.fail("A stale snapshot must not be read as a live quote"),
+    )
+    monkeypatch.setattr(service._market, "quote_freshness", lambda: {"is_stale": True})
+    monkeypatch.setattr(stock_module, "cache_get_sync", lambda _key: None)
+    monkeypatch.setattr(stock_module, "cache_set_sync", lambda *_args: None)
+
+    history = service.get_price_history("SYS", "1M")
+
+    assert len(history["bars"]) == 1
+    assert history["bars"][0]["date"] == yesterday.isoformat()
+    assert history["as_of_date"] == yesterday.isoformat()

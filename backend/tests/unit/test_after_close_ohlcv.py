@@ -5,6 +5,7 @@ from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
 import pandas as pd
+import requests
 import pytest
 
 import app.data.scraper.ohlcv as ohlcv
@@ -288,6 +289,115 @@ def test_primary_ohlcv_fetch_normalizes_and_sorts_source_data(monkeypatch):
     assert list(result.columns) == ["date", "open", "high", "low", "close", "volume"]
     assert list(result["date"].dt.strftime("%Y-%m-%d")) == ["2026-01-01", "2026-01-02"]
     assert list(result["close"]) == [10.5, 11.5]
+
+
+def test_ohlcv_switches_to_yahoo_after_psx_rate_limit(monkeypatch):
+    requested_symbols = []
+
+    def denied(symbol, **_kwargs):
+        requested_symbols.append(symbol)
+        exc = RuntimeError("PSX HTTP 429")
+        exc.response = SimpleNamespace(status_code=429)
+        raise exc
+
+    source = ModuleType("psx")
+    source.stocks = denied
+    yahoo_frame = pd.DataFrame(
+        {
+            "date": pd.to_datetime(["2026-01-02"]),
+            "open": [10.0],
+            "high": [11.0],
+            "low": [9.0],
+            "close": [10.5],
+            "volume": [100],
+        }
+    )
+    monkeypatch.setattr(ohlcv, "_PSX_ACCESS_DENIED", False)
+    monkeypatch.setitem(sys.modules, "psx", source)
+    monkeypatch.setattr(ohlcv, "fetch_yahoo_ohlcv", lambda *_args, **_kwargs: yahoo_frame)
+
+    first = ohlcv.fetch_ohlcv("AAA", start=date(2026, 1, 1), end=date(2026, 1, 3))
+    second = ohlcv.fetch_ohlcv("BBB", start=date(2026, 1, 1), end=date(2026, 1, 3))
+
+    assert len(first) == len(second) == 1
+    assert requested_symbols == ["AAA"]
+    assert ohlcv.psx_access_denied()
+
+
+def test_ohlcv_pauses_psx_after_transport_failure(monkeypatch):
+    requested_symbols = []
+
+    def unavailable(symbol, **_kwargs):
+        requested_symbols.append(symbol)
+        raise requests.exceptions.ConnectionError("remote end closed connection")
+
+    source = ModuleType("psx")
+    source.stocks = unavailable
+    yahoo_frame = pd.DataFrame(
+        {
+            "date": pd.to_datetime(["2026-01-02"]),
+            "open": [10.0],
+            "high": [11.0],
+            "low": [9.0],
+            "close": [10.5],
+            "volume": [100],
+        }
+    )
+    monkeypatch.setattr(ohlcv, "_PSX_ACCESS_DENIED", False)
+    monkeypatch.setattr(ohlcv, "_PSX_TEMPORARILY_UNAVAILABLE", False)
+    monkeypatch.setitem(sys.modules, "psx", source)
+    monkeypatch.setattr(ohlcv, "fetch_yahoo_ohlcv", lambda *_args, **_kwargs: yahoo_frame)
+
+    first = ohlcv.fetch_ohlcv("AAA", start=date(2026, 1, 1), end=date(2026, 1, 3))
+    second = ohlcv.fetch_ohlcv("BBB", start=date(2026, 1, 1), end=date(2026, 1, 3))
+
+    assert len(first) == len(second) == 1
+    assert requested_symbols == ["AAA"]
+    assert ohlcv.psx_requests_paused()
+
+
+def test_full_scrape_uses_alternate_source_for_remaining_symbols_after_rate_limit(
+    tmp_path, monkeypatch
+):
+    symbols = ["AAA", "BBB"]
+    session_date = date(2026, 1, 2)
+    state = {"denied": False, "fetched": []}
+
+    def fetch(symbol, start, end):
+        state["fetched"].append(symbol)
+        if symbol == "AAA":
+            state["denied"] = True
+        return pd.DataFrame(
+            {
+                "date": pd.to_datetime([session_date]),
+                "open": [10.0],
+                "high": [11.0],
+                "low": [9.0],
+                "close": [10.5],
+                "volume": [100],
+            }
+        )
+
+    monkeypatch.setattr(run_scrape, "get_active_symbols", lambda *_args: [{"symbol": s} for s in symbols])
+    monkeypatch.setattr(run_scrape, "reset_psx_access_denied", lambda: state.update(denied=False))
+    monkeypatch.setattr(run_scrape, "psx_access_denied", lambda: state["denied"])
+    monkeypatch.setattr(run_scrape, "psx_requests_paused", lambda: state["denied"])
+    monkeypatch.setattr(run_scrape, "fetch_ohlcv", fetch)
+    monkeypatch.setattr(run_scrape, "_save_fetch_log", lambda *_args: None)
+    monkeypatch.setattr(run_scrape.time, "sleep", lambda *_args: None)
+
+    result = run_scrape._run_scrape(
+        mode="full",
+        start=session_date,
+        end=session_date,
+        output_dir=tmp_path,
+    )
+
+    assert state["fetched"] == symbols
+    assert result["ok"] == 2
+    assert result["rate_limited"] is True
+    assert (tmp_path / "AAA.parquet").is_file()
+    assert (tmp_path / "BBB.parquet").is_file()
 
 
 def test_direct_ohlcv_fallback_parses_psx_history(monkeypatch):

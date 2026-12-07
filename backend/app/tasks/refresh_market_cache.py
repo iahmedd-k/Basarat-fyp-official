@@ -26,6 +26,7 @@ ACCESS_DENIED_MARKERS = (
     "too many requests",
     "rate limit",
     "blocked",
+    "source unavailable",
 )
 
 
@@ -274,7 +275,7 @@ def refresh_market_cache(
         if _looks_like_access_denied(exc):
             _open_circuit(lock_client, str(exc))
             if require_complete:
-                raise RuntimeError("Market source denied the required warmup") from exc
+                raise RuntimeError("Market source is blocked or unavailable; required warmup cannot proceed") from exc
             return {"status": "circuit_open", "error": str(exc)}
         log.exception("PSX market cache refresh failed")
         raise self.retry(exc=exc)

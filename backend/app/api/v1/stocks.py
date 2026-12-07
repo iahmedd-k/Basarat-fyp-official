@@ -222,17 +222,18 @@ async def get_stock_price_history(
             )
             stored_rows = result.all()
             if stored_rows:
-                latest_date = stored_rows[0].date
-                cutoff = latest_date - lookback
-                selected_rows = [
-                    row for row in reversed(stored_rows) if row.date >= cutoff
+                valid_rows = [
+                    row
+                    for row in reversed(stored_rows)
+                    if StockService._valid_ohlc(row.open, row.high, row.low, row.close)
                 ]
+                if not valid_rows:
+                    raise NotFoundError(f"No complete OHLC candles available for '{symbol}'")
+                latest_date = valid_rows[-1].date
+                cutoff = latest_date - lookback
+                selected_rows = [row for row in valid_rows if row.date >= cutoff]
                 if not selected_rows:
-                    selected_rows = (
-                        list(reversed(stored_rows))[-1:]
-                        if range == "1D"
-                        else list(reversed(stored_rows))[-5:]
-                    )
+                    selected_rows = valid_rows[-1:] if range == "1D" else valid_rows[-5:]
 
                 as_of_date = latest_date
                 age_days = max(0, (date.today() - as_of_date).days)
@@ -297,7 +298,7 @@ async def get_stock_price_on_date(
             detail=f"Cannot query historical price for a future date ({target_date}). Today is {today}.",
         )
 
-    cache_key = f"stocks:price_on_date:{symbol}:{target_date}"
+    cache_key = f"stocks:price_on_date:v2:{symbol}:{target_date}"
     cached = await cache_get(cache_key)
     if cached is not None:
         return cached
@@ -305,26 +306,32 @@ async def get_stock_price_on_date(
     # 1. If requested date is today, attempt live quote first
     if target_date == today:
         try:
-            quote = await asyncio.to_thread(service.get_quote, symbol)
-            if quote and quote.get("current") not in (None, 0, 0.0):
-                curr = float(quote["current"])
-                res = PriceOnDateResponse(
-                    symbol=symbol,
-                    requested_date=target_date.isoformat(),
-                    price_date=target_date.isoformat(),
-                    open=float(quote["open"]) if quote.get("open") is not None else curr,
-                    high=float(quote["high"]) if quote.get("high") is not None else curr,
-                    low=float(quote["low"]) if quote.get("low") is not None else curr,
-                    close=curr,
-                    volume=int(quote.get("volume") or 0),
-                    is_fallback=False,
-                    status="LIVE_QUOTE",
-                    message="Fetched live market session price for today.",
-                )
-                await cache_set(cache_key, res.model_dump(mode="json"), ttl_seconds=60)
-                return res
+            quote_is_fresh = not service._market.quote_freshness().get("is_stale", True)
+            if quote_is_fresh:
+                quote = await asyncio.to_thread(service.get_quote, symbol)
+                current = StockService._num(quote.get("current")) if quote else None
+                if current is not None and current > 0:
+                    def valid_quote_price(field):
+                        value = StockService._num(quote.get(field))
+                        return value if value is not None and value > 0 else None
+
+                    res = PriceOnDateResponse(
+                        symbol=symbol,
+                        requested_date=target_date.isoformat(),
+                        price_date=target_date.isoformat(),
+                        open=valid_quote_price("open"),
+                        high=valid_quote_price("high"),
+                        low=valid_quote_price("low"),
+                        close=current,
+                        volume=int(quote.get("volume") or 0),
+                        is_fallback=False,
+                        status="LIVE_QUOTE",
+                        message="Fetched fresh market-session price for today.",
+                    )
+                    await cache_set(cache_key, res.model_dump(mode="json"), ttl_seconds=60)
+                    return res
         except Exception as exc:
-            log.debug("Live quote lookup failed for today: %s", exc)
+            log.warning("Fresh live quote lookup failed for today: %s", exc)
 
     # 2. Query DB for exact date or closest preceding date
     try:
@@ -335,7 +342,7 @@ async def get_stock_price_on_date(
             .where(Stock.symbol == symbol, StockPrice.date == target_date)
         )
         exact_row = (await db.execute(exact_stmt)).scalars().first()
-        if exact_row and exact_row.close is not None:
+        if exact_row and exact_row.close is not None and float(exact_row.close) > 0:
             res = PriceOnDateResponse(
                 symbol=symbol,
                 requested_date=target_date.isoformat(),
@@ -352,7 +359,20 @@ async def get_stock_price_on_date(
             await cache_set(cache_key, res.model_dump(mode="json"), ttl_seconds=86400)
             return res
 
-        # Closest preceding date (for weekend/holiday fallback)
+        parquet_candidate = None
+        try:
+            parquet_history = await asyncio.to_thread(service._get_ohlcv_from_file, symbol)
+            if parquet_history is not None and not parquet_history.empty:
+                preceding = parquet_history[parquet_history.index.date <= target_date]
+                if not preceding.empty:
+                    row = preceding.iloc[-1]
+                    close = StockService._num(row.get("CLOSE"))
+                    if close is not None and close > 0:
+                        parquet_candidate = (preceding.index[-1].date(), row)
+        except Exception as exc:
+            log.warning("Parquet price history lookup failed for %s: %s", symbol, exc)
+
+        # Closest preceding date from either persisted source.
         fallback_stmt = (
             select(StockPrice)
             .join(Stock, StockPrice.stock_id == Stock.id)
@@ -361,7 +381,29 @@ async def get_stock_price_on_date(
             .limit(1)
         )
         fallback_row = (await db.execute(fallback_stmt)).scalars().first()
-        if fallback_row and fallback_row.close is not None:
+        if fallback_row and fallback_row.close is not None and float(fallback_row.close) > 0:
+            if (
+                parquet_candidate
+                and parquet_candidate[0] > fallback_row.date
+                and (target_date - parquet_candidate[0]).days <= 14
+            ):
+                parquet_date, row = parquet_candidate
+                is_fallback = parquet_date < target_date
+                res = PriceOnDateResponse(
+                    symbol=symbol,
+                    requested_date=target_date.isoformat(),
+                    price_date=parquet_date.isoformat(),
+                    open=StockService._num(row.get("OPEN")),
+                    high=StockService._num(row.get("HIGH")),
+                    low=StockService._num(row.get("LOW")),
+                    close=float(row.get("CLOSE")),
+                    volume=int(row.get("VOLUME") or 0),
+                    is_fallback=is_fallback,
+                    status="PREVIOUS_TRADING_DAY" if is_fallback else "EXACT_MATCH",
+                    message=f"Latest persisted price is from {parquet_date.isoformat()}.",
+                )
+                await cache_set(cache_key, res.model_dump(mode="json"), ttl_seconds=86400)
+                return res
             diff_days = (target_date - fallback_row.date).days
             if diff_days <= 14:  # Reasonable holiday/weekend gap
                 res = PriceOnDateResponse(

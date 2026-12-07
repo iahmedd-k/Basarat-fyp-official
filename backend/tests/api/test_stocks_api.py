@@ -3,6 +3,7 @@
 from datetime import date, timedelta
 
 import pytest
+import pandas as pd
 from httpx import AsyncClient
 from sqlalchemy import select
 
@@ -353,6 +354,60 @@ class TestStockPriceOnDate:
         assert data["close"] == 155.5
         assert data["is_fallback"] is True
         assert data["status"] == "PREVIOUS_TRADING_DAY"
+
+    async def test_price_on_date_uses_newer_parquet_when_database_lags(
+        self, client: AsyncClient, db_session, monkeypatch, mock_stock_service
+    ):
+        stock = await db_session.scalar(select(Stock).where(Stock.symbol == "HBL"))
+        assert stock is not None
+        requested_date = date.today() - timedelta(days=2)
+        database_date = requested_date - timedelta(days=2)
+        parquet_date = requested_date - timedelta(days=1)
+        db_session.add(
+            StockPrice(
+                stock_id=stock.id,
+                date=database_date,
+                open=148.0,
+                high=152.0,
+                low=147.0,
+                close=150.0,
+                volume=900,
+                adjusted_close=150.0,
+            )
+        )
+        await db_session.flush()
+
+        parquet_history = pd.DataFrame(
+            {
+                "OPEN": [None],
+                "HIGH": [None],
+                "LOW": [None],
+                "CLOSE": [153.0],
+                "VOLUME": [1100],
+            },
+            index=pd.to_datetime([parquet_date]),
+        )
+
+        async def cache_miss(_key):
+            return None
+
+        async def no_cache_write(*_args, **_kwargs):
+            return None
+
+        mock_stock_service._get_ohlcv_from_file.return_value = parquet_history
+        monkeypatch.setattr("app.api.v1.stocks.cache_get", cache_miss)
+        monkeypatch.setattr("app.api.v1.stocks.cache_set", no_cache_write)
+
+        resp = await client.get(
+            f"/api/v1/stocks/HBL/price-on-date?date={requested_date.isoformat()}"
+        )
+
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["price_date"] == parquet_date.isoformat()
+        assert data["close"] == 153.0
+        assert data["open"] is None
+        assert data["is_fallback"] is True
 
     async def test_price_on_date_future_date_rejected(self, client: AsyncClient):
         future_date = date.today() + timedelta(days=5)

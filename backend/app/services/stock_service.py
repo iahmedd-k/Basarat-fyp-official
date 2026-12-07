@@ -843,7 +843,7 @@ class StockService:
     def get_price_history(self, symbol: str, range: str = "1M"):
         symbol = str(symbol).upper()
         label, lookback = self.RANGE_MAP.get(range.upper(), self.RANGE_MAP["1M"])
-        cache_key = f"stock:history:v4:{symbol}:{label}"
+        cache_key = f"stock:history:v5:{symbol}:{label}"
         cached = cache_get_sync(cache_key)
         if cached is not None:
             return cached
@@ -860,32 +860,41 @@ class StockService:
                 if df.empty:
                     df = full_df.iloc[-1:] if label == "1D" else full_df.iloc[-min(len(full_df), 5):]
 
-        # 1. Blend live session quote if newer than latest historical file bar (for real symbols)
+        # 1. Blend only a fresh quote; last-known snapshots must never become today's candle.
         if df is not None and not df.empty and not symbol.startswith("TEST"):
-            quote = self.get_quote(symbol) or {}
-            cur_p = float(quote.get("current") or quote.get("current_price") or quote.get("ltp") or quote.get("ldcp") or 0.0)
-            if cur_p > 0:
-                latest_df_date = df.index[-1].date()
-                today = date.today()
-                if latest_df_date < today:
-                    open_p = self._num(quote.get("open"))
-                    high_p = self._num(quote.get("high"))
-                    low_p = self._num(quote.get("low"))
-                    open_p = open_p if open_p is not None and open_p > 0 else None
-                    high_p = high_p if high_p is not None and high_p > 0 else None
-                    low_p = low_p if low_p is not None and low_p > 0 else None
-                    vol_p = self._safe_int(quote.get("volume"))
-                    new_row = pd.DataFrame(
-                        [{
-                            "OPEN": open_p,
-                            "HIGH": high_p,
-                            "LOW": low_p,
-                            "CLOSE": cur_p,
-                            "VOLUME": vol_p,
-                        }],
-                        index=[pd.to_datetime(today)],
-                    )
-                    df = pd.concat([df, new_row])
+            try:
+                quote_is_fresh = not self._market.quote_freshness().get("is_stale", True)
+            except Exception:
+                log.warning("Could not verify live quote freshness for %s", symbol, exc_info=True)
+                quote_is_fresh = False
+
+            if quote_is_fresh:
+                quote = self.get_quote(symbol) or {}
+                cur_p = self._num(
+                    quote.get("current")
+                    or quote.get("current_price")
+                    or quote.get("ltp")
+                    or quote.get("ldcp")
+                )
+                if cur_p is not None and cur_p > 0:
+                    latest_df_date = df.index[-1].date()
+                    today = date.today()
+                    if latest_df_date < today:
+                        open_p = self._num(quote.get("open"))
+                        high_p = self._num(quote.get("high"))
+                        low_p = self._num(quote.get("low"))
+                        if all(value is not None and value > 0 for value in (open_p, high_p, low_p)):
+                            new_row = pd.DataFrame(
+                                [{
+                                    "OPEN": open_p,
+                                    "HIGH": high_p,
+                                    "LOW": low_p,
+                                    "CLOSE": cur_p,
+                                    "VOLUME": self._safe_int(quote.get("volume")),
+                                }],
+                                index=[pd.to_datetime(today)],
+                            )
+                            df = pd.concat([df, new_row])
 
         if df is None or df.empty:
             return {
@@ -901,17 +910,33 @@ class StockService:
 
         bars = []
         for ts, row in df.iterrows():
+            open_price = self._num(row.get("OPEN"))
+            high_price = self._num(row.get("HIGH"))
+            low_price = self._num(row.get("LOW"))
+            close_price = self._num(row.get("CLOSE"))
+            if not self._valid_ohlc(open_price, high_price, low_price, close_price):
+                continue
             bars.append(
                 {
                     "date": str(ts.date()),
-                    "open": self._num(row.get("OPEN")),
-                    "high": self._num(row.get("HIGH")),
-                    "low": self._num(row.get("LOW")),
-                    "close": self._num(row.get("CLOSE")),
+                    "open": open_price,
+                    "high": high_price,
+                    "low": low_price,
+                    "close": close_price,
                     "volume": self._safe_int(row.get("VOLUME")),
                 }
             )
-        as_of = df.index[-1].date()
+        if not bars:
+            return {
+                "symbol": symbol,
+                "range": label,
+                "bars": [],
+                "as_of_date": None,
+                "data_age_days": None,
+                "is_stale": True,
+            }
+
+        as_of = date.fromisoformat(bars[-1]["date"])
         age_days = max(0, (date.today() - as_of).days)
         result = {"symbol": symbol, "range": label, "bars": bars, "as_of_date": as_of.isoformat(), "data_age_days": age_days, "is_stale": age_days > 3}
         cache_set_sync(cache_key, result, 86400)
@@ -2677,6 +2702,17 @@ class StockService:
             return v
         except (TypeError, ValueError):
             return None
+
+    @classmethod
+    def _valid_ohlc(cls, open_price, high_price, low_price, close_price):
+        values = tuple(cls._num(value) for value in (open_price, high_price, low_price, close_price))
+        if any(value is None or value <= 0 for value in values):
+            return False
+        open_value, high_value, low_value, close_value = values
+        return (
+            high_value >= max(open_value, low_value, close_value)
+            and low_value <= min(open_value, high_value, close_value)
+        )
 
     @staticmethod
     def _safe_int(value, default=0):

@@ -30,6 +30,7 @@ _SESSION_HEADERS = {
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
 }
 _PSX_ACCESS_DENIED = False
+_PSX_TEMPORARILY_UNAVAILABLE = False
 
 
 def psx_access_denied() -> bool:
@@ -37,9 +38,15 @@ def psx_access_denied() -> bool:
     return _PSX_ACCESS_DENIED
 
 
+def psx_requests_paused() -> bool:
+    """Whether PSX requests should stop for the remainder of this scrape run."""
+    return _PSX_ACCESS_DENIED or _PSX_TEMPORARILY_UNAVAILABLE
+
+
 def reset_psx_access_denied() -> None:
-    global _PSX_ACCESS_DENIED
+    global _PSX_ACCESS_DENIED, _PSX_TEMPORARILY_UNAVAILABLE
     _PSX_ACCESS_DENIED = False
+    _PSX_TEMPORARILY_UNAVAILABLE = False
 
 
 def _month_range(start: date, end: date) -> List[Tuple[int, int]]:
@@ -108,10 +115,20 @@ def _fetch_symbol_direct(
         except Exception as exc:
             log.debug("  %s %d-%02d fetch failed: %s", symbol, y, m, exc)
             response = getattr(exc, "response", None)
-            if response is not None and response.status_code in (403, 429):
+            status_code = getattr(response, "status_code", None)
+            if status_code in (403, 429):
                 global _PSX_ACCESS_DENIED
                 _PSX_ACCESS_DENIED = True
-                log.warning("PSX denied requests for %s (HTTP %d); stopping this symbol", symbol, response.status_code)
+                log.warning("PSX denied requests for %s (HTTP %d); stopping this symbol", symbol, status_code)
+                break
+            if (
+                status_code in (408, 425)
+                or (status_code is not None and status_code >= 500)
+                or isinstance(exc, requests.exceptions.RequestException)
+            ):
+                global _PSX_TEMPORARILY_UNAVAILABLE
+                _PSX_TEMPORARILY_UNAVAILABLE = True
+                log.warning("PSX history unavailable for %s; stopping requests to this source", symbol)
                 break
 
     if not all_dfs:
@@ -174,42 +191,49 @@ def fetch_ohlcv(
 
     log.info("Fetching OHLCV for %s  %s -> %s", symbol, start, end)
 
-    # Try psx-data-reader first. A denial is a signal to stop contacting PSX;
-    # retrying through a second client only increases pressure on the same host.
-    try:
-        from psx import stocks
-        df = stocks(symbol, start=start, end=end)
-        if df is not None and not (hasattr(df, "empty") and df.empty):
-            # Normalize column names
-            col_map = {"Date": "date", "Open": "open", "High": "high",
-                       "Low": "low", "Close": "close", "Volume": "volume"}
-            df = df.rename(columns=col_map)
-            desired = ["date", "open", "high", "low", "close", "volume"]
-            df = df[[c for c in desired if c in df.columns]]
-            if not pd.api.types.is_datetime64_any_dtype(df["date"]):
-                df["date"] = pd.to_datetime(df["date"])
-            df = df.dropna(subset=["open", "high", "low", "close"], how="all")
-            df = df.sort_values("date").reset_index(drop=True)
-            log.info("  %s: %d rows (%s to %s) [psx-data-reader]", symbol, len(df), df["date"].min(), df["date"].max())
+    if not psx_requests_paused():
+        try:
+            from psx import stocks
+            df = stocks(symbol, start=start, end=end)
+            if df is not None and not (hasattr(df, "empty") and df.empty):
+                col_map = {"Date": "date", "Open": "open", "High": "high",
+                           "Low": "low", "Close": "close", "Volume": "volume"}
+                df = df.rename(columns=col_map)
+                desired = ["date", "open", "high", "low", "close", "volume"]
+                df = df[[c for c in desired if c in df.columns]]
+                if not pd.api.types.is_datetime64_any_dtype(df["date"]):
+                    df["date"] = pd.to_datetime(df["date"])
+                df = df.dropna(subset=["open", "high", "low", "close"], how="all")
+                df = df.sort_values("date").reset_index(drop=True)
+                log.info("  %s: %d rows (%s to %s) [psx-data-reader]", symbol, len(df), df["date"].min(), df["date"].max())
+                return df
+        except Exception as exc:
+            response = getattr(exc, "response", None)
+            status_code = getattr(response, "status_code", None) or getattr(exc, "status_code", None)
+            if status_code in (403, 429):
+                _PSX_ACCESS_DENIED = True
+                log.warning(
+                    "PSX denied historical data for %s (HTTP %s); switching to Yahoo Finance",
+                    symbol,
+                    status_code,
+                )
+            elif isinstance(exc, requests.exceptions.RequestException):
+                _PSX_TEMPORARILY_UNAVAILABLE = True
+                log.warning("PSX history unavailable for %s; switching to Yahoo Finance", symbol)
+            else:
+                log.info("  psx-data-reader failed (%s), using direct scraper", exc)
+
+    if not psx_requests_paused():
+        settings = get_settings()
+        interval = max(2.0, float(getattr(settings, "PSX_MIN_REQUEST_INTERVAL_SECONDS", 2)))
+        df = _fetch_symbol_direct(symbol, start, end, request_interval_seconds=interval)
+        if not df.empty:
+            log.info("  %s: %d rows (%s to %s) [direct]", symbol, len(df), df["date"].min(), df["date"].max())
             return df
-    except Exception as exc:
-        response = getattr(exc, "response", None)
-        status_code = getattr(response, "status_code", None) or getattr(exc, "status_code", None)
-        if status_code in (403, 429):
-            _PSX_ACCESS_DENIED = True
-            log.warning("PSX denied historical data for %s (HTTP %s); skipping direct fallback", symbol, status_code)
-            return pd.DataFrame(columns=["date", "open", "high", "low", "close", "volume"])
-        log.info("  psx-data-reader failed (%s), using direct scraper", exc)
+    else:
+        log.info("PSX requests are paused for this scrape; skipping PSX for %s", symbol)
 
-    # Direct scraper fallback
-    settings = get_settings()
-    interval = max(2.0, float(getattr(settings, "PSX_MIN_REQUEST_INTERVAL_SECONDS", 2)))
-    df = _fetch_symbol_direct(symbol, start, end, request_interval_seconds=interval)
-    if not df.empty:
-        log.info("  %s: %d rows (%s to %s) [direct]", symbol, len(df), df["date"].min(), df["date"].max())
-        return df
-
-    # Yahoo Finance (.KA) fallback when PSX historical endpoint is unavailable
+    # Yahoo is a separate upstream; do not retry PSX after a 403/429.
     yf_df = fetch_yahoo_ohlcv(symbol, range_str="5y")
     if not yf_df.empty:
         mask = (yf_df["date"].dt.date >= start) & (yf_df["date"].dt.date <= end)

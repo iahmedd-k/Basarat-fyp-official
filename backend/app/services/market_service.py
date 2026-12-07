@@ -8,6 +8,7 @@ from typing import Any
 
 import httpx
 import pandas as pd
+import requests
 try:
     import pypsx_toolkit
 except Exception:
@@ -24,6 +25,32 @@ from app.core.redis import (
 )
 
 log = logging.getLogger(__name__)
+
+
+class PSXAccessDeniedError(RuntimeError):
+    """Raised when PSX explicitly rejects requests so callers can open a circuit."""
+
+
+class PSXSourceUnavailableError(RuntimeError):
+    """Raised when PSX transport/server failures should pause same-host fallbacks."""
+
+
+def _raise_for_psx_failure(exc: BaseException, source: str) -> None:
+    response = getattr(exc, "response", None)
+    status_code = getattr(response, "status_code", None) or getattr(exc, "status_code", None)
+    if status_code in (403, 429):
+        raise PSXAccessDeniedError(
+            f"PSX {source} denied request with HTTP {status_code}"
+        ) from exc
+    if (
+        status_code in (408, 425)
+        or (status_code is not None and status_code >= 500)
+        or isinstance(exc, (requests.exceptions.RequestException, httpx.TransportError, TimeoutError, ConnectionError))
+    ):
+        raise PSXSourceUnavailableError(
+            f"PSX {source} source unavailable"
+            + (f" (HTTP {status_code})" if status_code is not None else "")
+        ) from exc
 
 
 def _quotes_ttl() -> int:
@@ -395,6 +422,7 @@ class MarketService:
                     frame.columns = [str(column).strip().upper() for column in frame.columns]
                     return frame
             except Exception as exc:
+                _raise_for_psx_failure(exc, "market watch")
                 log.warning("PSX market watch failed; trying all-share quotes: %s", exc)
 
         if pypsx_toolkit and hasattr(pypsx_toolkit, "index_constituents"):
@@ -406,6 +434,7 @@ class MarketService:
                     frame.columns = [str(column).strip().upper() for column in frame.columns]
                     return frame
             except Exception as exc:
+                _raise_for_psx_failure(exc, "ALLSHR fallback")
                 log.warning("PSX all-share quote fallback failed: %s", exc)
 
         try:
@@ -415,6 +444,14 @@ class MarketService:
                 timeout=15.0,
                 follow_redirects=True,
             )
+            if r.status_code in (403, 429):
+                raise PSXAccessDeniedError(
+                    f"PSX screener denied request with HTTP {r.status_code}"
+                )
+            if r.status_code in (408, 425) or r.status_code >= 500:
+                raise PSXSourceUnavailableError(
+                    f"PSX screener source unavailable (HTTP {r.status_code})"
+                )
             if r.status_code == 200:
                 soup = BeautifulSoup(r.text, "html.parser")
                 table = soup.find("table")
@@ -466,7 +503,12 @@ class MarketService:
                         frame = pd.DataFrame(rows).set_index("SYMBOL")
                         log.info("Loaded %d quote rows from PSX screener fallback", len(frame))
                         return frame
+        except PSXAccessDeniedError:
+            raise
+        except PSXSourceUnavailableError:
+            raise
         except Exception as exc:
+            _raise_for_psx_failure(exc, "screener")
             log.warning("PSX screener quotes fallback failed: %s", exc)
 
         return None
@@ -822,6 +864,10 @@ class MarketService:
                 asyncio.to_thread(self._fetch_market_watch_frame),
                 timeout=20.0,
             )
+        except PSXAccessDeniedError:
+            raise
+        except PSXSourceUnavailableError:
+            raise
         except Exception as e:
             log.warning("External fetch of market watch and ALLSHR fallback failed: %s", e)
 
