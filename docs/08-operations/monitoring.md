@@ -21,6 +21,7 @@
 - `detect_drift` task runs Mon–Fri at `07:00` PKT — detects feature/prediction drift
 
 ### Recurring & Background Jobs (`backend/app/celery_app.py`)
+See the full dedicated specification in [background-jobs-and-scraping.md](./background-jobs-and-scraping.md).
 All Celery Beat schedules run in `timezone="Asia/Karachi"` (PKT):
 
 | Beat Job Name | Schedule (PKT) | Task | Queue |
