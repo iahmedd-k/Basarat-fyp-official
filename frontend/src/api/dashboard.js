@@ -8,6 +8,27 @@ const API_BASE = getApiBase()
 
 const REQUEST_TIMEOUT_MS = 15000
 
+const MARKET_INDEX_NAMES = {
+  KSE100: 'KSE-100',
+  KSE30: 'KSE-30',
+  KMI30: 'KMI-30',
+}
+
+function normalizeMarketIndices(response) {
+  if (!Array.isArray(response?.indices)) return response
+
+  return {
+    ...response,
+    indices: response.indices.map((item) => {
+      const code = String(item?.code || item?.index || '')
+        .replace(/[^a-z0-9]/gi, '')
+        .toUpperCase()
+      const index = MARKET_INDEX_NAMES[code]
+      return index ? { ...item, index } : item
+    }),
+  }
+}
+
 async function fetchWithTimeout(url, options) {
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
@@ -76,7 +97,8 @@ async function request(endpoint, options = {}, ttlSeconds = CACHE_TTLS.DYNAMIC, 
 }
 
 export const dashboardApi = {
-  getIndices: (force = false) => request('/market/indices', {}, CACHE_TTLS.REALTIME, force),
+  getIndices: async (force = false) =>
+    normalizeMarketIndices(await request('/market/indices', {}, CACHE_TTLS.REALTIME, force)),
   getKse100Constituents: () => request('/market/indices/kse-100', {}, CACHE_TTLS.STATIC),
   getKse30Constituents: () => request('/market/indices/kse-30', {}, CACHE_TTLS.STATIC),
   getKmi30Constituents: () => request('/market/indices/kmi-30', {}, CACHE_TTLS.STATIC),
