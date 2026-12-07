@@ -262,7 +262,8 @@ score_impact(article, matched_symbols, event_type, sentiment_label, sentiment_sc
 ### Celery Beat Schedule
 
 ```
-news-ingestion-market-aware: every 30 minutes during market hours
+news-ingestion-market-aware: every 30 minutes on weekdays (Mon-Fri, Asia/Karachi; task gates on market hours)
+daily-news-cleanup: daily at 03:00 Asia/Karachi (retention_days=90)
 ```
 
 **Logic:**

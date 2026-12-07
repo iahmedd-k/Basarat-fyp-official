@@ -17,8 +17,32 @@
 - Readiness probe checks this key to verify Beat is alive
 
 ### Model Monitoring
-- `monitor_performance` task runs daily at 06:00 — tracks prediction accuracy
-- `detect_drift` task runs daily at 07:00 — detects feature/prediction drift
+- `monitor_performance` task runs Mon–Fri at `06:00` PKT — tracks prediction accuracy
+- `detect_drift` task runs Mon–Fri at `07:00` PKT — detects feature/prediction drift
+
+### Recurring & Background Jobs (`backend/app/celery_app.py`)
+All Celery Beat schedules run in `timezone="Asia/Karachi"` (PKT):
+
+| Beat Job Name | Schedule (PKT) | Task | Queue |
+| :--- | :--- | :--- | :--- |
+| `celery-beat-heartbeat` | Every 30s (`expires=25`) | `app.tasks.health.beat_heartbeat` | `health` |
+| `daily-news-cleanup` | Daily `03:00` | `app.tasks.scrape_news.cleanup_old_news` (`retention_days=90`) | `default` |
+| `refresh-market-constituents` | Fri `04:15` | `app.tasks.refresh_market_cache.refresh_market_cache` | `market-live` |
+| `morning-market-intelligence-refresh` | Mon–Fri `05:30` | `app.tasks.daily_workflow.run_morning_market_intelligence` | `data-pipeline` |
+| `daily-performance-monitoring` | Mon–Fri `06:00` | `app.tasks.model_monitoring.monitor_performance` | `default` |
+| `daily-drift-detection` | Mon–Fri `07:00` | `app.tasks.model_monitoring.detect_drift` | `default` |
+| `refresh-shariah-cache` | Mon–Fri `09:05` | `app.tasks.refresh_shariah_cache.refresh_shariah_cache` | `default` |
+| `refresh-etf-ipo-catalogs` | Mon–Fri `09:10`, `16:10` | `app.tasks.refresh_etf_ipo.refresh_etf_ipo_catalogs` | `default` |
+| `refresh-market-screener` | Mon–Fri `*/30` (`09:00–16:59`) | `app.tasks.refresh_market_cache.refresh_market_cache` | `market-live` |
+| `refresh-market-session` | Mon–Fri `*` (every 1 min, self-gated) | `app.tasks.refresh_market_cache.refresh_market_session` | `market-live` |
+| `evaluate-alert-rules` | Mon–Fri `*/5` (self-gated) | `app.tasks.alert_tasks.evaluate_alert_rules` | `default` |
+| `news-ingestion-market-aware` | Mon–Fri `*/30` (self-gated) | `app.tasks.scrape_news.run` | `news` |
+| `rescore-failed-sentiment` | Mon–Fri hourly (`:00`) | `app.tasks.sentiment_tasks.rescore_failed_sentiment` | `default` |
+| `refresh-market-close-snapshot` | Mon–Fri `17:00` | `app.tasks.refresh_market_cache.refresh_market_cache` | `market-live` |
+| `daily-workflow` | Mon–Fri `18:00` | `app.tasks.daily_workflow.run_daily_pipeline` | `data-pipeline` |
+| `daily-fundamentals` | Mon–Fri `21:00` | `app.tasks.refresh_fundamentals.refresh_fundamentals` | `fundamentals` |
+
+Additional routed queues configured in `task_routes`: `ml-training` (`app.tasks.weekly_retraining.*`), `news` (`app.tasks.news_tasks.*`), and `data-pipeline` (`precompute_all_portfolio_performance`, `check_all_portfolios_risk_breaches`).
 
 ### Data-refresh protection
 - API stock reads use Redis-backed per-symbol single-flight locks. A cache miss
