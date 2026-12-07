@@ -10,8 +10,9 @@ Recommendation responses now group fields by purpose and omit raw per-indicator 
 
 - Read the actionable direction and reason from `decision`; `confidence` is heuristic signal strength, not a probability.
 - Read component scores and availability from `components`. Missing sources have `score: null` plus `availability_reason`; the service reweights the available components.
-- Read `market_data.freshness` and its age fields before displaying a recommendation. Data more than two weekdays old, or with unknown freshness, downgrades stale BUY/SELL signals to HOLD, sets confidence to zero, and suppresses target/stop/range levels. An existing HOLD remains an ordinary HOLD. `decision.suppressed` and `decision.suppression_reason` are set only when a directional signal was downgraded.
-- Prices and ATR levels are in `market_data.currency` (PKR). `risk` contains levels and their explanation; these are volatility estimates, not forecasts or execution guarantees.
+- Read `market_data.analysis_freshness` and its age fields before displaying a recommendation. Analysis at least five trading days old, or with unknown/missing freshness, is stale: directional signals are downgraded to HOLD, confidence is set to zero, and risk levels are withheld. An existing HOLD remains a HOLD. `decision.suppressed` and `decision.suppression_reason` are set only when a directional signal was downgraded.
+- For BUY/SELL, `risk.target_price` and `risk.stop_loss` are directional ATR-based levels. For HOLD, the compatibility `target_price`/`stop_loss` fields mirror the high/low of `risk.expected_range` when a valid range exists; `risk.explanation` and the summary clarify that these are an ATR volatility envelope, not a directional target/stop or forecast. If no valid range is available, the levels are null and the summary explains freshness or missing inputs.
+- Prices and ATR levels are in `market_data.currency` (PKR). These values are volatility estimates, not forecasts or execution guarantees.
 - `generated_at` is when the API assembled the response, not when market data was last updated. In list responses, `count` is returned after `limit`; `total_count` is the number matching filters before the limit.
 
-There is currently no Android application source tree in this repository, so this documents the mobile-facing API contract; an Android UI must bind its views to these response fields in the Android project.
+The Android client is under `android/` and should bind HOLD cards to the expected range separately from directional BUY/SELL levels.

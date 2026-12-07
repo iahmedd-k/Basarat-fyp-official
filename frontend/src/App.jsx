@@ -96,6 +96,15 @@ function AuthPage({ mode, onModeChange, onAuthenticated, onRequireVerification, 
     setUnverifiedEmail('')
 
     if (isSignup) {
+      const normalizedName = (signup.full_name || '').trim().replace(/\s+/g, ' ')
+      if (normalizedName.length < 2 || normalizedName.length > 100) {
+        setError('Full name must be between 2 and 100 characters.')
+        return
+      }
+      if (!/^\p{L}[\p{L}\s'.\-\u2019]*$/u.test(normalizedName)) {
+        setError('Full name must start with a letter and contain only letters, spaces, apostrophes, periods, or hyphens.')
+        return
+      }
       if (!signup.email || !signup.email.includes('@')) {
         setError('Please enter a valid email address.')
         return
@@ -129,7 +138,7 @@ function AuthPage({ mode, onModeChange, onAuthenticated, onRequireVerification, 
         await authApi.signup({
           email: signup.email.trim(),
           password: signup.password,
-          full_name: signup.full_name?.trim() || null,
+          full_name: (signup.full_name || '').trim().replace(/\s+/g, ' '),
         })
         localStorage.setItem('basarat_pending_verify_email', signup.email.trim())
         if (onRequireVerification) {
@@ -192,7 +201,7 @@ function AuthPage({ mode, onModeChange, onAuthenticated, onRequireVerification, 
           </button>
         </div>
         <form onSubmit={handleSubmit} noValidate>
-          {isSignup && <Field label="Full name" name="full_name" value={signup.full_name} onChange={update(setSignup)} placeholder="Your name" autoComplete="name" required={false} />}
+          {isSignup && <Field label="Full name" name="full_name" value={signup.full_name} onChange={update(setSignup)} placeholder="Your name" autoComplete="name" />}
           <Field label="Email address" name="email" type="email" value={isSignup ? signup.email : login.email} onChange={update(isSignup ? setSignup : setLogin)} placeholder="you@example.com" autoComplete="email" />
           <Field label="Password" name="password" type="password" value={isSignup ? signup.password : login.password} onChange={update(isSignup ? setSignup : setLogin)} placeholder="Enter your password" autoComplete={isSignup ? 'new-password' : 'current-password'} />
           {isSignup && <Field label="Confirm password" name="confirmPassword" type="password" value={signup.confirmPassword} onChange={update(setSignup)} placeholder="Repeat your password" autoComplete="new-password" />}

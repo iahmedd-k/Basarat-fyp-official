@@ -20,11 +20,12 @@ flowchart TD
     end
 
     subgraph NLPInference ["3. FinBERT Transformer Inference"]
-        HF_API["Hugging Face Inference API<br/>(ProsusAI/finbert)"]
+        LOCAL_FINBERT["Primary: Local Fine-Tuned PSX FinBERT<br/>(models/production/finbert_psx_finetuned, CPU PyTorch)"]
+        HF_API["Fallback 1: Hugging Face Inference API<br/>(ProsusAI/finbert)"]
         TOKENIZER["BERT WordPiece Financial Tokenizer"]
         TRANSFORMER["FinBERT 12-Layer Transformer Core"]
         PROBA["Softmax Probabilities: P(Positive), P(Neutral), P(Negative)"]
-        FALLBACK["Lexical Heuristic Engine<br/>(Negation-Aware Financial Dictionary Fallback)"]
+        FALLBACK["Fallback 2: Lexical Heuristic Engine<br/>(Negation-Aware Financial Dictionary Fallback)"]
     end
 
     subgraph AggregationLayer ["4. Temporal Decay & Stock Aggregation"]
@@ -42,7 +43,9 @@ flowchart TD
     IngestionTier --> COLLECT
     COLLECT --> DEDUP
     DEDUP --> NER
-    NER --> HF_API
+    NER --> LOCAL_FINBERT
+    LOCAL_FINBERT --> TOKENIZER
+    LOCAL_FINBERT -.->|If Local Unavailable| HF_API
     HF_API --> TOKENIZER
     TOKENIZER --> TRANSFORMER
     TRANSFORMER --> PROBA
@@ -56,10 +59,15 @@ flowchart TD
 
 ---
 
-## 2. FinBERT Transformer Architecture & Training Domain
+## 2. FinBERT Transformer Architecture & Domain Fine-Tuning
 
-* **Base Model:** `ProsusAI/finbert` (BERT-base architecture with 12 transformer encoder layers, 768 hidden units, 12 attention heads, and 110M parameters).
-* **Domain Adaptation:** Fine-tuned on the **Financial PhraseBank** dataset (5,000+ financial sentences classified by finance professionals).
+* **Primary Production Model (`finbert_local`):** Fine-tuned PSX FinBERT checkpoint (`models/production/finbert_psx_finetuned`, loaded via `app/services/local_finbert.py` on CPU PyTorch + Transformers + Safetensors).
+* **Base Architecture:** `ProsusAI/finbert` (BERT-base architecture with 12 transformer encoder layers, 768 hidden units, 12 attention heads, and 110M parameters).
+* **Domain Adaptation:** Initially pretrained on **Financial PhraseBank**, then fine-tuned on labeled PSX financial news and corporate announcements (`gold_labeled.csv`).
+* **Inference Fallback Chain (`app/services/sentiment_service.py`):**
+  1. **Primary:** Local fine-tuned PSX FinBERT (`finbert_local`, max 96 tokens, batch size 16, CPU inference).
+  2. **Fallback 1:** Hugging Face Inference API (`ProsusAI/finbert`) if local inference is unavailable or fails.
+  3. **Fallback 2:** Negation-aware financial lexical heuristic if both local and API inference are unavailable.
 * **Output Vector:** 3-class probability distribution:
   $$\vec{p} = [P(\text{Positive}), P(\text{Neutral}), P(\text{Negative})], \quad \text{where } \sum p_i = 1.0$$
 
@@ -85,7 +93,7 @@ $$S_{\text{stock}}(t) = \frac{\sum_{i=1}^N w_i \cdot S_{\text{article}, i}}{\sum
 
 ## 4. Algorithmic Lexical Fallback Engine
 
-If the external Hugging Face API experiences rate limiting or network downtime, `sentiment_service.py` activates an internal **negation-aware financial lexical analyzer**:
+If both local FinBERT inference and the external Hugging Face API are unavailable (or experience rate limiting / network downtime), `sentiment_service.py` activates an internal **negation-aware financial lexical analyzer**:
 1. Scans text against a curated financial lexicon (e.g., *profit surge, dividend declared, revenue growth* vs. *loss, default, penalty, downgrade*).
 2. Uses a **3-word preceding negation window** (e.g., "did *not* report *growth*" properly inverts to negative).
 3. Assigns baseline bounded polarity to ensure downstream recommendation pipelines never experience runtime outages.

@@ -128,6 +128,15 @@ export default function AuthModal({
     setError('')
     setMessage('')
 
+    const normalizedName = fullName.trim().replace(/\s+/g, ' ')
+    if (normalizedName.length < 2 || normalizedName.length > 100) {
+      setError('Full name must be between 2 and 100 characters.')
+      return
+    }
+    if (!/^\p{L}[\p{L}\s'.\-\u2019]*$/u.test(normalizedName)) {
+      setError('Full name must start with a letter and contain only letters, spaces, apostrophes, periods, or hyphens.')
+      return
+    }
     if (!email || !email.includes('@')) {
       setError('Please enter a valid email address.')
       return
@@ -150,7 +159,7 @@ export default function AuthModal({
       await authApi.signup({
         email: email.trim(),
         password,
-        full_name: fullName.trim() || null,
+        full_name: fullName.trim().replace(/\s+/g, ' '),
       })
       localStorage.setItem('basarat_pending_verify_email', email.trim())
       setResendCooldown(120)
@@ -484,10 +493,11 @@ export default function AuthModal({
           <form onSubmit={handleSignup} className="space-y-3" noValidate>
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Full name <span className="text-slate-400 font-normal">(optional)</span>
+                Full name
               </label>
               <input
                 type="text"
+                required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Your name"

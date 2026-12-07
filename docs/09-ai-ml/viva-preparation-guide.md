@@ -127,14 +127,20 @@ The runtime inference code can weight GRU and XGBoost probabilities according to
 
 ### 4.1 FinBERT news sentiment
 
-The source code sends article text to the Hugging Face Inference API for `ProsusAI/finbert` when an `HF_API_TOKEN` is configured. Its continuous score is:
+The sentiment service (`app/services/sentiment_service.py` and `app/services/local_finbert.py`) runs a three-tier inference pipeline:
+
+1. **Primary — Local PSX Fine-Tuned FinBERT (`finbert_local`):** Loads the fine-tuned PSX checkpoint from `models/production/finbert_psx_finetuned` on CPU using PyTorch (`torch`), `transformers`, and `safetensors`.
+2. **Fallback 1 — Hugging Face Inference API:** If local FinBERT is unavailable or fails, falls back to `ProsusAI/finbert` via the Hugging Face Inference API (when `HF_API_TOKEN` is configured).
+3. **Fallback 2 — Lexical Heuristic:** If both local and API inference are unavailable, falls back to a locally coded financial keyword/phrase heuristic with a limited negation window.
+
+Its continuous score is:
 
 `sentiment_score = P(positive) - P(negative)`
 
 The score is between -1 and +1. Values at or above +0.15 are labeled positive, at or below -0.15 negative, and intermediate values neutral. If the API is unavailable or not configured, the service uses a locally coded financial keyword/phrase heuristic with a limited negation window. Scores can be aggregated over a recent period with exponential time decay (the synchronous task uses a 3-day half-life).
 
 **Q: What is FinBERT?**  
-**A:** A BERT-family language model adapted for financial text sentiment. This application uses it as an external pretrained inference service; the repository does not show this project fine-tuning FinBERT.
+**A:** A BERT-family language model adapted for financial text sentiment (`ProsusAI/finbert`), which we further fine-tuned on labeled PSX news/disclosures (`finbert_psx_finetuned`) and deployed locally on the server as the primary sentiment model, with Hugging Face API and a lexical heuristic as fallbacks.
 
 **Q: Is the keyword fallback equivalent to FinBERT?**  
 **A:** No. It is a simpler, less context-sensitive backup. It matches selected financial words and phrases and attempts limited negation handling. It can miss sarcasm, context, company-specific meanings, and complex language.

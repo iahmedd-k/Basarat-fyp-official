@@ -94,5 +94,5 @@ The blending weights dynamically balance fast technical signals with institution
 
 ## 5. Financial NLP & Conversational AI Models
 
-- **FinBERT Financial Sentiment**: Processes unstructured corporate disclosures and news text, outputting class probabilities for `[Positive, Negative, Neutral]`.
+- **FinBERT Financial Sentiment (`finbert_local` + HF API fallback)**: Runs the PSX fine-tuned FinBERT checkpoint (`models/production/finbert_psx_finetuned`) locally on CPU as the primary sentiment model (`app/services/local_finbert.py`), with automatic fallback to the Hugging Face Inference API (`ProsusAI/finbert`) and a negation-aware lexical heuristic, outputting class probabilities for `[Positive, Negative, Neutral]`.
 - **Groq Llama 3.3 70B AI Copilot**: Ultra-fast conversational assistant enriched with live ticker metrics, technical RSI/MACD readings, KMI-30 Shariah criteria, and regulatory disclaimers.
