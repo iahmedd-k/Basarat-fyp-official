@@ -23,9 +23,9 @@ def prepare_features(force: bool = False) -> Path:
             "or provide data/features/features_daily.parquet."
         )
 
-    # Re-use existing target if it matches expected size and force is not set
+    # Never overwrite an existing non-empty features_daily.parquet (daily jobs update it beyond the seed snapshot)
     if TARGET.is_file() and not force:
-        if TARGET.stat().st_size == EXPECTED_SIZE:
+        if TARGET.stat().st_size > 0:
             return TARGET
 
     expected_names = [f"features_daily.parquet.part-{index:02d}" for index in range(len(parts))]
