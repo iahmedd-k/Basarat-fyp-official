@@ -2,12 +2,13 @@ name: PSX Live Market Ingest
 
 on:
   schedule:
-    # Every 5 minutes during PSX trading hours (09:00-16:59 PKT = 04:00-11:59 UTC, Mon-Fri)
-    - cron: "*/5 4-11 * * 1-5"
+    # Poll every 5 minutes during PSX hours, then take one snapshot at market close.
+    - cron: "*/5 4-9 * * 1-5"
+    - cron: "0,5,10,15,20,25,30 10 * * 1-5"
   workflow_dispatch:
     inputs:
       keep_running:
-        description: Poll every 2 minutes until today's PSX market close
+        description: Poll every 75 seconds until today's PSX market close
         type: boolean
         required: false
         default: false
@@ -47,12 +48,16 @@ jobs:
           print(int(now.replace(hour=15, minute=30, second=0, microsecond=0).timestamp()))
           ')"
           while [ "$(date +%s)" -lt "$close_epoch" ]; do
+            poll_started_at="$(date +%s)"
             if ! python backend/scripts/push_psx_snapshot.py; then
-              echo "::warning::PSX snapshot failed; retrying in 2 minutes."
+              echo "::warning::PSX snapshot failed; retrying in 75 seconds."
             fi
             now="$(date +%s)"
             if [ "$now" -ge "$close_epoch" ]; then
               break
             fi
-            sleep 120
+            wait_seconds=$((75 - now + poll_started_at))
+            if [ "$wait_seconds" -gt 0 ]; then
+              sleep "$wait_seconds"
+            fi
           done
