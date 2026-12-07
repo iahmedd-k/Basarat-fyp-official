@@ -5,10 +5,17 @@ on:
     # Every 5 minutes during PSX trading hours (09:00-16:59 PKT = 04:00-11:59 UTC, Mon-Fri)
     - cron: "*/5 4-11 * * 1-5"
   workflow_dispatch:
+    inputs:
+      keep_running:
+        description: Poll every 2 minutes until today's PSX market close
+        type: boolean
+        required: false
+        default: false
 
 jobs:
   ingest:
     runs-on: ubuntu-latest
+    timeout-minutes: 300
     if: ${{ vars.PSX_INGEST_ENABLED != 'false' }}
     steps:
       - uses: actions/checkout@v4
@@ -20,7 +27,32 @@ jobs:
       - name: Install minimal dependencies
         run: python -m pip install --no-cache-dir requests beautifulsoup4
 
-      - name: Push PSX snapshot to Basarat API
+      - name: Push one PSX snapshot
+        if: ${{ github.event_name == 'schedule' || !inputs.keep_running }}
         env:
           MARKET_INGEST_TOKEN: ${{ secrets.MARKET_INGEST_TOKEN }}
         run: python backend/scripts/push_psx_snapshot.py
+
+      - name: Poll PSX until today's market close
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.keep_running }}
+        env:
+          MARKET_INGEST_TOKEN: ${{ secrets.MARKET_INGEST_TOKEN }}
+        run: |
+          close_epoch="$(python -c '
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+          now = datetime.now(ZoneInfo("Asia/Karachi"))
+          if now.weekday() >= 5 or now.hour > 15 or (now.hour == 15 and now.minute >= 30):
+              raise SystemExit("PSX is closed today")
+          print(int(now.replace(hour=15, minute=30, second=0, microsecond=0).timestamp()))
+          ')"
+          while [ "$(date +%s)" -lt "$close_epoch" ]; do
+            if ! python backend/scripts/push_psx_snapshot.py; then
+              echo "::warning::PSX snapshot failed; retrying in 2 minutes."
+            fi
+            now="$(date +%s)"
+            if [ "$now" -ge "$close_epoch" ]; then
+              break
+            fi
+            sleep 120
+          done
