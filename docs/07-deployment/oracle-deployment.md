@@ -48,6 +48,27 @@ The workflow uses `GITHUB_TOKEN` with `packages: write` to publish the image. Th
 
 Generate independent passwords with `openssl rand -hex 32` and save each as a secret in the `oracle-production` GitHub Actions environment. On each deployment, the workflow transfers them over SSH into `/home/ubuntu/basarat/.env.monitoring` with owner-only permissions. The file is not part of the image or repository. The workflow deploys the API and monitoring stack together from the versioned Compose/configuration files.
 
+## Live PSX quote ingestion
+
+The Oracle worker refreshes the shared market cache from PSX. If PSX disconnects from the Oracle host, the [PSX Live Market Ingest workflow](../../.github/workflows/psx-live-ingest.yml) fetches the PSX screener and indices from a GitHub-hosted runner and posts the snapshot to the API's authenticated `/api/v1/admin/market-snapshot` endpoint. The endpoint updates Redis and broadcasts the quote snapshot to connected clients.
+
+Configure both sides of the ingestion token:
+
+- Set `MARKET_INGEST_TOKEN` in the production API environment (`/home/ubuntu/basarat/.env`).
+- Add a repository Actions secret named `MARKET_INGEST_TOKEN` with the same value.
+- Leave the optional `PSX_INGEST_ENABLED` repository variable unset or set it to `true`. Setting it to `false` disables the ingest job.
+
+The scheduled workflow fetches one snapshot every five minutes during the PSX session and takes a final scheduled snapshot at 15:30 PKT on weekdays. If the scheduled workflow is delayed or no run appears, open **Actions → PSX Live Market Ingest → Run workflow**. Leave `keep_running` unchecked for one snapshot; select it to poll every 75 seconds until 15:30 PKT on the current trading day. This presentation-day polling mode stops after market close; it is not intended to simulate live trades after hours.
+
+Verify the workflow run's `Push PSX snapshot` output reports nonzero `quotes_ingested`, then check:
+
+```text
+GET https://api.basarat.live/api/v1/market/live
+GET https://api.basarat.live/api/v1/market/quotes?limit=3
+```
+
+Confirm that `as_of` advances, `quote_count` is nonzero, and `is_stale` is `false`. The default live quote freshness window is 90 seconds, so snapshots must arrive regularly to remain fresh. If the runner cannot fetch PSX or the token/API request fails, the API keeps serving its last-known snapshot and reports it as stale; do not present that data as live. After PSX closes, no new live trades are available: the final snapshot is the latest session data, and the API may mark it stale after the freshness window.
+
 ## Firebase credential delivery
 
 Firebase is enabled in the Oracle Compose deployment. Before transferring the service-account key, the application can start but push delivery remains unavailable until the credential file exists. Transfer the Firebase Admin service-account JSON out-of-band to:

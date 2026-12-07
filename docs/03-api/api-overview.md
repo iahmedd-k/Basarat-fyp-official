@@ -57,6 +57,8 @@
 | `GET` | `/market/sentiment-overview` | No | Market mood, advance/decline ratio, and top movers |
 | `GET` | `/market/curated` | No | Curated investment baskets (Dividend Leaders, Growth, Value) |
 
+`GET /market/live` reports the shared quote snapshot's `as_of`, `is_stale`, `quote_count`, market status, and streaming/fallback transport details. `GET /market/quotes` also includes snapshot freshness fields. Treat quotes as live only while `is_stale` is `false`; the default live freshness window is 90 seconds. PSX does not publish new live trades after market close, so after-hours data represents the latest session snapshot and may become stale.
+
 ---
 
 ## 4. Stocks, Technicals & Fundamentals (`/api/v1/stocks`)
