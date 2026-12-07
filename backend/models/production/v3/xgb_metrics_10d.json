@@ -95,5 +95,54 @@
     "hl_range_csrank": 0.027902694419026375,
     "ret_3d_csrank": 0.027854979038238525,
     "bb_width_csrank": 0.027225373312830925
+  },
+  "confusion_matrix": {
+    "labels": [
+      "buy (0)",
+      "avoid (1)"
+    ],
+    "matrix": [
+      [
+        6066,
+        3398
+      ],
+      [
+        5079,
+        4071
+      ]
+    ],
+    "tn": 6066,
+    "fp": 3398,
+    "fn": 5079,
+    "tp": 4071,
+    "evaluated_on": "data/processed_v3/features_v3.parquet",
+    "test_samples": 18614
+  },
+  "classification_report": {
+    "buy": {
+      "precision": 0.5442799461641992,
+      "recall": 0.6409551986475064,
+      "f1-score": 0.5886748507933427,
+      "support": 9464.0
+    },
+    "avoid": {
+      "precision": 0.5450528852590708,
+      "recall": 0.44491803278688524,
+      "f1-score": 0.48992117455923945,
+      "support": 9150.0
+    },
+    "accuracy": 0.5445900934780273,
+    "macro avg": {
+      "precision": 0.544666415711635,
+      "recall": 0.5429366157171958,
+      "f1-score": 0.5392980126762911,
+      "support": 18614.0
+    },
+    "weighted avg": {
+      "precision": 0.5446598963478285,
+      "recall": 0.5445900934780273,
+      "f1-score": 0.5401309517097473,
+      "support": 18614.0
+    }
   }
 }

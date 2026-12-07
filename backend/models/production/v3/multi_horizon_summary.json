@@ -96,6 +96,28 @@
       "macd_norm_csrank": 0.026613909751176834,
       "hl_range_csrank": 0.026268376037478447,
       "pkr_usd_ret_20d_csrank": 0.02606336399912834
+    },
+    "confusion_matrix": {
+      "labels": [
+        "buy (0)",
+        "avoid (1)"
+      ],
+      "matrix": [
+        [
+          6147,
+          3471
+        ],
+        [
+          5050,
+          4251
+        ]
+      ],
+      "tn": 6147,
+      "fp": 3471,
+      "fn": 5050,
+      "tp": 4251,
+      "evaluated_on": "data/processed_v3/features_v3.parquet",
+      "test_samples": 18919
     }
   },
   "10D": {
@@ -195,6 +217,28 @@
       "hl_range_csrank": 0.027902694419026375,
       "ret_3d_csrank": 0.027854979038238525,
       "bb_width_csrank": 0.027225373312830925
+    },
+    "confusion_matrix": {
+      "labels": [
+        "buy (0)",
+        "avoid (1)"
+      ],
+      "matrix": [
+        [
+          6066,
+          3398
+        ],
+        [
+          5079,
+          4071
+        ]
+      ],
+      "tn": 6066,
+      "fp": 3398,
+      "fn": 5079,
+      "tp": 4071,
+      "evaluated_on": "data/processed_v3/features_v3.parquet",
+      "test_samples": 18614
     }
   },
   "20D": {
@@ -291,6 +335,28 @@
       "volatility_20d_csrank": 0.030494606122374535,
       "dist_52w_high_csrank": 0.030376803129911423,
       "volatility_60d_csrank": 0.03010604903101921
+    },
+    "confusion_matrix": {
+      "labels": [
+        "buy (0)",
+        "avoid (1)"
+      ],
+      "matrix": [
+        [
+          5920,
+          3231
+        ],
+        [
+          5228,
+          3625
+        ]
+      ],
+      "tn": 5920,
+      "fp": 3231,
+      "fn": 5228,
+      "tp": 3625,
+      "evaluated_on": "data/processed_v3/features_v3.parquet",
+      "test_samples": 18004
     }
   }
 }

@@ -95,5 +95,54 @@
     "macd_norm_csrank": 0.026613909751176834,
     "hl_range_csrank": 0.026268376037478447,
     "pkr_usd_ret_20d_csrank": 0.02606336399912834
+  },
+  "confusion_matrix": {
+    "labels": [
+      "buy (0)",
+      "avoid (1)"
+    ],
+    "matrix": [
+      [
+        6147,
+        3471
+      ],
+      [
+        5050,
+        4251
+      ]
+    ],
+    "tn": 6147,
+    "fp": 3471,
+    "fn": 5050,
+    "tp": 4251,
+    "evaluated_on": "data/processed_v3/features_v3.parquet",
+    "test_samples": 18919
+  },
+  "classification_report": {
+    "buy": {
+      "precision": 0.548986335625614,
+      "recall": 0.639114160948222,
+      "f1-score": 0.5906317559452318,
+      "support": 9618.0
+    },
+    "avoid": {
+      "precision": 0.5505050505050505,
+      "recall": 0.4570476292871734,
+      "f1-score": 0.49944193150443517,
+      "support": 9301.0
+    },
+    "accuracy": 0.5496062159733601,
+    "macro avg": {
+      "precision": 0.5497456930653323,
+      "recall": 0.5480808951176978,
+      "f1-score": 0.5450368437248334,
+      "support": 18919.0
+    },
+    "weighted avg": {
+      "precision": 0.549732969543561,
+      "recall": 0.5496062159733601,
+      "f1-score": 0.5458008157727148,
+      "support": 18919.0
+    }
   }
 }

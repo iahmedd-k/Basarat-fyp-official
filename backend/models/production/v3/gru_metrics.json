@@ -101,7 +101,27 @@
     "median_daily_spearman_ic": 0.09880720545277509,
     "mean_top_minus_bottom_20pct_excess_return": 0.007332236367652324,
     "mean_top_20pct_excess_return": 0.00695271009684862,
-    "dates_evaluated": 1115
+    "dates_evaluated": 1115,
+    "confusion_matrix": {
+      "labels": [
+        "down",
+        "up"
+      ],
+      "matrix": [
+        [
+          25760,
+          21655
+        ],
+        [
+          22187,
+          25224
+        ]
+      ],
+      "tn": 25760,
+      "fp": 21655,
+      "fn": 22187,
+      "tp": 25224
+    }
   },
   "validation": {
     "rows": 16560,
@@ -205,7 +225,27 @@
     "median_daily_spearman_ic": 0.05561205804277656,
     "mean_top_minus_bottom_20pct_excess_return": -0.002754189824408556,
     "mean_top_20pct_excess_return": 0.005610446416172677,
-    "dates_evaluated": 162
+    "dates_evaluated": 162,
+    "confusion_matrix": {
+      "labels": [
+        "down",
+        "up"
+      ],
+      "matrix": [
+        [
+          4096,
+          4182
+        ],
+        [
+          3759,
+          4523
+        ]
+      ],
+      "tn": 4096,
+      "fp": 4182,
+      "fn": 3759,
+      "tp": 4523
+    }
   },
   "sealed_test": {
     "rows": 33686,
@@ -309,7 +349,27 @@
     "median_daily_spearman_ic": 0.060976145499275144,
     "mean_top_minus_bottom_20pct_excess_return": 0.0035381935989543885,
     "mean_top_20pct_excess_return": 0.006346465344617964,
-    "dates_evaluated": 328
+    "dates_evaluated": 328,
+    "confusion_matrix": {
+      "labels": [
+        "down",
+        "up"
+      ],
+      "matrix": [
+        [
+          9424,
+          7403
+        ],
+        [
+          8987,
+          7872
+        ]
+      ],
+      "tn": 9424,
+      "fp": 7403,
+      "fn": 8987,
+      "tp": 7872
+    }
   },
   "epochs_run": 9,
   "best_validation_loss": 0.6918816566467285,
